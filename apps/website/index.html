@@ -130,7 +130,13 @@
                 <svg class="icon" aria-hidden="true"><use href="#i-Maximize"/></svg>
               </button>
             </div>
-            <p class="video-error" role="status" hidden>视频暂时无法播放，<a href="assets/tour.mp4">打开演示文件</a></p>
+            <div class="video-status" hidden>
+              <span role="status"></span>
+              <span class="video-actions" hidden>
+                <button id="retry-video" type="button">重试</button>
+                <a href="assets/tour.mp4">打开视频 ↗</a>
+              </span>
+            </div>
           </div>
         </div>
         <div class="reading-list" id="papers">

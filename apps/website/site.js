@@ -69,7 +69,13 @@ const surface = $('.play-surface')
 const seek = $('#seek')
 const expand = $('#expand')
 const chapters = $$('.chapters button')
+const videoStatus = $('.video-status')
+const videoMessage = $('.video-status [role="status"]')
+const videoActions = $('.video-actions')
 let currentChapter = 0
+let retryPosition = 0
+let bufferingAt = null
+let hintTimer, retryTimer
 
 function label(button, title, icon) {
   button.title = title
@@ -90,6 +96,11 @@ function formatTime(seconds) {
 }
 function updateTime() {
   const seconds = film.currentTime
+  if (!film.seeking && film.readyState >= 2 && !film.error) {
+    retryPosition = seconds
+    // WebKit can emit "playing" during a seek before any frames advance.
+    if (bufferingAt !== null && seconds > bufferingAt) clearVideoStatus()
+  }
   $('#elapsed').textContent = formatTime(seconds)
   seek.value = seconds
   seek.style.setProperty('--pct', (seconds * 100 / Number(seek.max)) + '%')
@@ -102,18 +113,51 @@ function updateTime() {
     currentChapter = nextChapter
   }
 }
+function clearVideoStatus() {
+  clearTimeout(hintTimer)
+  clearTimeout(retryTimer)
+  bufferingAt = null
+  if (videoActions.contains(document.activeElement)) play.focus({preventScroll: true})
+  videoStatus.hidden = true
+  videoActions.hidden = true
+  videoMessage.textContent = ''
+}
+function buffering() {
+  if (film.paused || film.error || bufferingAt !== null) return
+  bufferingAt = film.currentTime
+  hintTimer = setTimeout(() => {
+    videoStatus.hidden = false
+    videoMessage.textContent = '正在缓冲演示视频…'
+  }, 700)
+  retryTimer = setTimeout(() => {
+    videoActions.hidden = false
+  }, 10000)
+}
 function videoError() {
-  $('.video-error').hidden = false
-  surface.hidden = true
+  clearVideoStatus()
+  videoStatus.hidden = false
+  videoActions.hidden = false
+  videoMessage.textContent = '视频暂时无法播放'
 }
 function start(seconds) {
-  if (typeof seconds === 'number') film.currentTime = seconds
+  clearVideoStatus()
+  if (film.error) film.load()
+  if (typeof seconds === 'number') {
+    retryPosition = seconds
+    film.currentTime = seconds
+  }
+  buffering()
   film.play().catch(error => {
     if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') videoError()
   })
 }
+$('#retry-video').addEventListener('click', () => {
+  film.load()
+  start(retryPosition)
+})
 function playPause() {
-  if (film.paused) start()
+  if (film.error) start(retryPosition)
+  else if (film.paused) start()
   else film.pause()
 }
 function showPlayer() {
@@ -142,7 +186,9 @@ function seekTo(seconds) {
     film.preload = 'auto'
     film.load()
   }
-  film.currentTime = Math.max(0, Math.min(seconds, Number(seek.max)))
+  retryPosition = Math.max(0, Math.min(seconds, Number(seek.max)))
+  film.currentTime = retryPosition
+  if (bufferingAt !== null) bufferingAt = retryPosition
   updateTime()
 }
 seek.addEventListener('input', () => seekTo(Number(seek.value)))
@@ -175,6 +221,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && !film.webkitDisplayingFullscreen) film.pause()
 })
 for (const event of ['play','pause','ended']) film.addEventListener(event, reflectPlayback)
+for (const event of ['play','waiting','seeking']) film.addEventListener(event, buffering)
+for (const event of ['pause','ended']) film.addEventListener(event, () => {
+  if (film.paused && !film.error) clearVideoStatus()
+})
 for (const event of ['timeupdate','seeked','loadedmetadata']) film.addEventListener(event, updateTime)
 film.addEventListener('error', videoError)
 film.controls = false

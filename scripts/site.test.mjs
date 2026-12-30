@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { Script } from 'node:vm'
 
 const root = new URL('../dist/website/',import.meta.url)
 const read = path => readFileSync(new URL(path,root),'utf8')
@@ -8,6 +10,17 @@ const html = read('index.html')
 const version = process.env.PUBLISHED_TAG || 'v' + JSON.parse(readFileSync(new URL('../apps/desktop/package.json',import.meta.url))).version
 const release = 'https://github.com/wqlttt/paper-maker/releases/'
 const hrefs = Array.from(html.matchAll(/(?:href|src|poster)="([^"]+)"/g), m => m[1])
+
+test('the page loads the matching script and styles and leaves the video on demand', () => {
+  for (const name of ['styles.css','site.js']) {
+    const revision = createHash('sha256').update(read(name)).digest('hex').slice(0,12)
+    assert.ok(hrefs.includes(name + '?v=' + revision))
+  }
+  new Script(read('site.js'), {filename:'site.js'})
+  assert.match(html, /<video [^>]*preload="none"/)
+  assert.ok(html.includes('id="retry-video"'))
+  assert.ok(hrefs.includes('assets/tour.mp4'))
+})
 
 test('website works from a project subdirectory and contains no private downloads', () => {
   const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g),m=>m[1])
