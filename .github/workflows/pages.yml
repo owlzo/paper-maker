@@ -2,6 +2,14 @@ name: Website
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/website/**'
+      - 'scripts/build-site.mjs'
+      - 'scripts/site.test.mjs'
+      - '.github/workflows/pages.yml'
+      - 'output/compatibility/Zotero/AI论文.*'
   workflow_run:
     workflows: ['CI and release']
     types: [completed]
@@ -18,7 +26,7 @@ jobs:
     # Never check out or consume pull request artifacts in a privileged workflow.
     if: >-
       github.repository == 'wqlttt/paper-maker' &&
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' ||
+      ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' ||
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
@@ -52,8 +60,7 @@ jobs:
               return [prefix+'Windows-x64.zip',prefix+'macOS-arm64.zip','SHA256SUMS.txt'].every(
                 name => r.assets.some(a=>a.state==='uploaded' && a.size>0 && a.name===name))
             })
-          if (ready) appendFileSync(process.env.GITHUB_OUTPUT, 'tag='+ready.tag_name+'\n')
-          else console.log('Waiting for the first complete release before deploying download links.')
+          appendFileSync(process.env.GITHUB_OUTPUT, 'tag='+(ready?.tag_name ?? 'pending')+'\n')
           JS
       - name: Build and verify the public files
         if: steps.release.outputs.tag

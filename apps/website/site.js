@@ -52,12 +52,12 @@ downloads.addEventListener('click', event => {
 const platform = navigator.userAgentData?.platform || navigator.platform || ''
 const mobile = navigator.userAgentData?.mobile || /iPad|iPhone|Android/i.test(navigator.userAgent) ||
   (/mac/i.test(platform) && navigator.maxTouchPoints > 0)
-if (/^win/i.test(platform) && !mobile) {
+if (quickGet && /^win/i.test(platform) && !mobile) {
   quickGet.href = $('#win').href
   quickGet.title = 'Windows 11 · x64 便携测试版'
   changeIcon(quickGet, 'Windows')
   quickGet.querySelector('span').textContent = '下载 Windows 版'
-} else if (mobile || !/mac/i.test(platform)) {
+} else if (quickGet && (mobile || !/mac/i.test(platform))) {
   $('.platform').hidden = true
 }
 

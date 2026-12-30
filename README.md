@@ -83,8 +83,8 @@ node scripts/check-ui.mjs --desktop
 
 ## 构建与发布
 
-- [CI 和发布](.github/workflows/ci.yml) 在拉取请求和 main 更新时检查类型、测试、官网交互和两端原生代码。推送 main 会额外构建 macOS arm64 和 Windows x64 便携包。
+- [CI 和发布](.github/workflows/ci.yml) 在拉取请求和桌面代码更新时检查类型、测试、官网交互和两端原生代码。将桌面改动推送到 main 会额外构建 macOS arm64 和 Windows x64 便携包。
 - 打版本标签前，同步更新 `package.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 和本页下载链接。推送对应的 `vX.Y.Z` 标签后，两端验证全部通过才会发布 GitHub 预览版和 SHA-256 文件。
-- [官网工作流](.github/workflows/pages.yml) 在构建成功后从 main 部署 [GitHub Pages](https://wqlttt.github.io/paper-maker/)。只链接同时具备两个压缩包和校验文件的公开版本。[本地预览说明](apps/website/README.md)
+- [官网工作流](.github/workflows/pages.yml) 在官网更新或发布成功后从 main 部署 [GitHub Pages](https://wqlttt.github.io/paper-maker/)。只链接同时具备两个压缩包和校验文件的公开版本。[本地预览说明](apps/website/README.md)
 
 [技术选型与架构](技术选型与架构.md) · [Zotero 源码调研](docs/Zotero-文献管理源码调研.md) · [兼容性验证和截图](output/compatibility/README.md) · [CSL 和 citeproc 署名](apps/desktop/src/csl/credits.txt)

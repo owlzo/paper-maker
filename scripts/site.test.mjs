@@ -27,7 +27,13 @@ test('website works from a project subdirectory and contains no private download
   assert.equal(readFileSync(new URL('assets/tour.mp4',root)).subarray(4,8).toString(),'ftyp')
 })
 
-test('both downloads point to the corresponding versioned release', () => {
+test('only online releases have download buttons', () => {
+  if (version==='pending') {
+    assert.ok(hrefs.includes('https://github.com/wqlttt/paper-maker/actions/workflows/ci.yml'))
+    assert.ok(!hrefs.some(h=>h.startsWith(release)))
+    assert.ok(!html.includes('id="quick-get"'))
+    return
+  }
   for (const platform of ['macOS-arm64','Windows-x64']) {
     const url = release+'download/'+version+'/Paper-Maker-'+version.slice(1)+'-'+platform+'.zip'
     assert.equal(hrefs.filter(href=>href===url).length,platform==='macOS-arm64'?2:1)

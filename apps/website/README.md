@@ -4,7 +4,7 @@
 
 在项目根目录运行 `node scripts/build-site.mjs`，再运行 `node --test scripts/site.test.mjs`。将 `dist/website` 作为静态站点提供即可预览。页面支持 GitHub Pages 的项目子目录。导出的站点仅含页面、公开素材和三种示例题录。
 
-直接打开原始 [index.html](index.html) 时，下载按钮使用工程目录中已生成的 `demo/` 压缩包。发布时脚本会切换为版本明确的 GitHub Releases 地址。官网工作流读取最近一次同时含两个压缩包及 SHA-256 校验文件的公开版本，首次发版前跳过部署。
+直接打开原始 [index.html](index.html) 时，下载按钮使用工程目录中已生成的 `demo/` 压缩包。发布时脚本会切换为版本明确的 GitHub Releases 地址。官网工作流读取最近一次同时含两个压缩包及 SHA-256 校验文件的公开版本，首次发版前，演示、原文链接和题录下载正常开放，安装包入口显示构建进度。
 
 ## 素材
 
