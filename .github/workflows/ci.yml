@@ -12,6 +12,7 @@ on:
       - 'scripts/package-*'
       - 'output/**'
       - '.gitattributes'
+      - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 permissions:
@@ -60,8 +61,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-26
+          # Intel-hosted macOS can build arm64 with Xcode without an arm64 runner slot.
+          - os: macos-15-intel
             platform: macOS-arm64
+            target: aarch64-apple-darwin
             command: package:mac
           - os: windows-2025
             platform: Windows-x64
@@ -90,6 +93,9 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
           rustc -vV
+      - name: Install the Apple Silicon compilation target
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/desktop/src-tauri
@@ -100,6 +106,8 @@ jobs:
         run: pnpm build:desktop
       - name: Build and verify portable archive
         if: github.event_name != 'pull_request'
+        env:
+          PAPER_MAKER_MAC_TARGET: ${{ matrix.target }}
         run: pnpm run ${{ matrix.command }}
       - name: Run native and loopback tests
         run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml -- --include-ignored --skip compile_offline --skip check_public_pdfs

@@ -7,6 +7,7 @@ out="$(cd ../.. && pwd)/demo"
 name="Paper Maker.app"
 dest="$out/$name"
 built="$CARGO_TARGET_DIR/release/bundle/macos/$name"
+target="${PAPER_MAKER_MAC_TARGET:-}"
 
 check_bundle() {
   [[ -d "$1" && ! -L "$1" ]] &&
@@ -17,8 +18,19 @@ mkdir -p "$out"
 if [[ -e "$dest" || -L "$dest" ]]; then
   check_bundle "$dest" || { echo "demo 中的同名文件不属于 Paper Maker，已停止更新。" >&2; exit 1; }
 fi
-pnpm tauri build --bundles app
+case "$target" in
+  "") pnpm tauri build --bundles app ;;
+  aarch64-apple-darwin)
+    pnpm tauri build --target "$target" --bundles app
+    built="$CARGO_TARGET_DIR/$target/release/bundle/macos/$name"
+    ;;
+  *) echo "Unexpected macOS target: $target" >&2; exit 1 ;;
+esac
 check_bundle "$built"
+if [[ -n "$target" ]]; then
+  [[ "$(lipo -archs "$built/Contents/MacOS/paper-maker")" == arm64 ]]
+  [[ "$(plutil -extract LSMinimumSystemVersion raw -o - "$built/Contents/Info.plist")" == 15.0 ]]
+fi
 codesign --force --sign - "$built"
 codesign --verify --deep --strict "$built"
 version="$(plutil -extract CFBundleShortVersionString raw -o - "$built/Contents/Info.plist")"
