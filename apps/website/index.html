@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e1011">
+  <meta name="description" content="Paper Maker 是为 macOS 和 Windows 打造的本地文献管理与论文写作工具。在一个窗口里整理文献、阅读 PDF、插入公式、图片和表格，管理引用并预览论文版式。">
+  <link rel="canonical" href="https://wqlttt.github.io/paper-maker/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Paper Maker · 从文献到论文，一气呵成">
+  <meta property="og:url" content="https://wqlttt.github.io/paper-maker/">
+  <meta property="og:description" content="在同一个窗口阅读 PDF 和写论文。插入公式、图片、表格，正文引用和编号自动更新。">
+  <meta property="og:image" content="https://wqlttt.github.io/paper-maker/assets/library.webp">
+  <meta property="og:image:alt" content="Paper Maker 的文献库与六篇 AI 论文">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Paper Maker — 从文献到论文，一气呵成。</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">跳转到正文</a>
+  <header class="masthead">
+    <div class="wrap bar">
+      <a class="brand" href="#top" aria-label="Paper Maker 首页">
+        <img src="assets/mark.svg" width="42" height="42" alt="">Paper Maker
+      </a>
+      <nav id="nav" aria-label="主导航">
+        <a href="#tour">功能演示</a>
+        <a href="#writing">公式、图片与表格</a>
+        <a href="#templates">论文模板</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="nav-get" data-download aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-ArrowDownToLine"/></svg>下载试用
+        </button>
+        <button id="nav-toggle" class="plain-btn" aria-expanded="false" aria-controls="nav" aria-label="展开导航">
+          <svg class="icon" aria-hidden="true"><use href="#i-Menu"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="wrap hero" aria-labelledby="hero-title">
+      <div class="intro">
+        <span class="release"><i></i>桌面预览版<span class="version">v0.1.0</span></span>
+        <h1 id="hero-title">从文献到论文，<br><em>一气呵成。</em></h1>
+        <p>在一个窗口里整理文献、阅读 PDF、撰写论文。<br>插入公式、图片和表格，编号与引用自动更新。</p>
+        <div class="actions">
+          <div class="platform">
+            <a id="quick-get" class="primary" title="Apple 芯片 · macOS 15 及以上" href="../../demo/Paper-Maker-0.1.0-macOS-arm64.zip" download>
+              <svg class="icon os" aria-hidden="true"><use href="#i-Apple"/></svg><span>下载 macOS 版</span>
+            </a>
+            <button class="platform-menu" data-download aria-label="选择下载平台" aria-haspopup="dialog">
+              <svg class="icon" aria-hidden="true"><use href="#i-ChevronDown"/></svg>
+            </button>
+          </div>
+          <button class="primary compact-get" data-download aria-haspopup="dialog">
+            <svg class="icon" aria-hidden="true"><use href="#i-ArrowDownToLine"/></svg>下载桌面版
+          </button>
+          <button id="watch">
+            <svg class="icon" aria-hidden="true"><use href="#i-PlayCircle"/></svg>观看演示<span class="duration">01:02</span>
+          </button>
+        </div>
+      </div>
+      <div class="flight" aria-hidden="true">
+        <div class="grid"></div>
+        <svg class="trajectory" viewBox="0 0 760 500" fill="none">
+          <defs>
+            <linearGradient id="tail" x1="0%" y1="75%" x2="98%" y2="30%">
+              <stop stop-color="#c5f43d" stop-opacity="0"/>
+              <stop offset=".4" stop-color="#c5f43d" stop-opacity=".68"/>
+              <stop offset="1" stop-color="#d1ff51"/>
+            </linearGradient>
+          </defs>
+          <path class="arc" d="M-45 407C82 477 240 357 159 320C84 287 74 498 370 229" stroke="url(#tail)" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="6 8"/>
+          <g stroke="#9aa691" stroke-width="1.2" opacity=".6">
+            <path d="M151 94h12m-6-6v12m393 264h12m-6-6v12M655 236h10m-5-5v10"/>
+          </g>
+          <g stroke="#c2ee32" stroke-width="1.6" stroke-linecap="square">
+            <path d="M499 76h9m-4.5-4.5v9M220 431h9m-4.5-4.5v9"/>
+          </g>
+        </svg>
+        <img class="airplane" src="assets/paper-flight.webp" decoding="sync" fetchpriority="high" width="1536" height="1024" alt="">
+      </div>
+    </section>
+
+    <section class="wrap tour" id="tour" aria-labelledby="tour-heading">
+      <h2 class="sr-only" id="tour-heading">Paper Maker 功能演示</h2>
+      <div class="tour-view">
+        <div class="chapters" role="group" aria-label="跳转到演示章节">
+          <button data-time="0" aria-pressed="true" aria-controls="film">
+            <svg class="icon" aria-hidden="true"><use href="#i-LibraryBig"/></svg>文献管理
+          </button>
+          <button data-time="4.3" aria-pressed="false" aria-controls="film">
+            <svg class="icon" aria-hidden="true"><use href="#i-BookOpen"/></svg>PDF 阅读
+          </button>
+          <button data-time="9.9" aria-pressed="false" aria-controls="film">
+            <svg class="icon" aria-hidden="true"><use href="#i-PenLine"/></svg>论文写作
+          </button>
+          <button data-time="15.4" id="formula-chapter" aria-pressed="false" aria-controls="film">
+            <svg class="icon" aria-hidden="true"><use href="#i-Radical"/></svg>插入公式
+          </button>
+          <button data-time="24.6" id="image-chapter" aria-pressed="false" aria-controls="film">
+            <svg class="icon" aria-hidden="true"><use href="#i-ImagePlus"/></svg>插入图片
+          </button>
+          <button data-time="37.3" id="table-chapter" aria-pressed="false" aria-controls="film">
+            <svg class="icon" aria-hidden="true"><use href="#i-Table2"/></svg>插入表格
+          </button>
+          <button data-time="47.9" aria-pressed="false" aria-controls="film">
+            <svg class="icon" aria-hidden="true"><use href="#i-Quote"/></svg>引用排版
+          </button>
+        </div>
+        <div class="stage" id="stage">
+          <div class="player" id="player" tabindex="0" role="group" aria-label="Paper Maker 实录播放器，空格播放或暂停，左右方向键快退或快进">
+            <video id="film" controls muted playsinline preload="none" width="1920" height="1200" src="assets/tour.mp4" poster="assets/library.webp"
+              aria-label="1 分 02 秒无声实录。查找并引用 Transformer 论文，点选公式，在两图之间插入曲线图，环形图的图号和两处正文引用从 Figure 2 变为 Figure 3，再粘贴表格数据并切换到 IEEE 会议版式。"></video>
+            <button class="play-surface" aria-label="播放演示" tabindex="-1" hidden>
+              <span><svg class="icon" aria-hidden="true"><use href="#i-Play"/></svg></span>
+            </button>
+            <div class="controls" hidden>
+              <button id="play" class="plain-btn" aria-label="播放" title="播放">
+                <svg class="icon" aria-hidden="true"><use href="#i-Play"/></svg>
+              </button>
+              <span class="time" id="elapsed">00:00</span>
+              <input type="range" id="seek" min="0" max="62" step="0.1" value="0" aria-label="播放进度" aria-valuetext="0 秒">
+              <span class="time">01:02</span>
+              <button id="expand" class="plain-btn" aria-label="全屏" title="全屏">
+                <svg class="icon" aria-hidden="true"><use href="#i-Maximize"/></svg>
+              </button>
+            </div>
+            <p class="video-error" role="status" hidden>视频暂时无法播放，<a href="assets/tour.mp4">打开演示文件</a></p>
+          </div>
+        </div>
+        <div class="reading-list" id="papers">
+          <div class="papers-head">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-LibraryBig"/></svg>演示里的 6 篇 AI 论文</h3>
+            <div class="bib-downloads" aria-label="下载六篇论文的题录">
+              <span>下载题录</span>
+              <a href="../../output/compatibility/Zotero/AI论文.ris" download="Paper-Maker-AI.ris">RIS</a>
+              <a href="../../output/compatibility/Zotero/AI论文.bib" download="Paper-Maker-AI.bib">BibTeX</a>
+              <a href="../../output/compatibility/Zotero/AI论文.json" download="Paper-Maker-AI.json">CSL JSON</a>
+            </div>
+          </div>
+          <p>在桌面版点「导入 → 导入 AI 示例」，即可从 arXiv 下载原文。也可以直接打开下方论文。</p>
+          <ul>
+              <li><a href="https://arxiv.org/abs/1706.03762v7" target="_blank" rel="noopener noreferrer"><b>Transformer</b><span lang="en">Attention Is All You Need</span><small>2017 ↗</small></a></li>
+              <li><a href="https://arxiv.org/abs/1810.04805v2" target="_blank" rel="noopener noreferrer"><b>BERT</b><span lang="en">BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding</span><small>2018 ↗</small></a></li>
+              <li><a href="https://arxiv.org/abs/2005.11401v4" target="_blank" rel="noopener noreferrer"><b>RAG</b><span lang="en">Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</span><small>2020 ↗</small></a></li>
+              <li><a href="https://arxiv.org/abs/1512.03385v1" target="_blank" rel="noopener noreferrer"><b>ResNet</b><span lang="en">Deep Residual Learning for Image Recognition</span><small>2015 ↗</small></a></li>
+              <li><a href="https://arxiv.org/abs/2006.11239v2" target="_blank" rel="noopener noreferrer"><b>DDPM</b><span lang="en">Denoising Diffusion Probabilistic Models</span><small>2020 ↗</small></a></li>
+              <li><a href="https://arxiv.org/abs/2501.12948v2" target="_blank" rel="noopener noreferrer"><b>DeepSeek-R1</b><span lang="en">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</span><small>2025 ↗</small></a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="writing" class="wrap writing" aria-labelledby="writing-title">
+      <div class="writing-head">
+        <div class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-FilePenLine"/></svg>可视化写作</div>
+        <h2 id="writing-title"><span>公式、图片、表格，</span><span>不用写 LaTeX。</span></h2>
+        <p><span>在两张图之间插入一张曲线图，</span><span>环形图的编号和两处引用会一起更新。</span></p>
+      </div>
+      <div class="workbench">
+        <div class="tools">
+          <div class="tool-block">
+            <div class="tool-title">
+              <h3><svg class="icon" aria-hidden="true"><use href="#i-Radical"/></svg>公式</h3>
+              <button class="jump" data-jump="formula"><svg class="icon" aria-hidden="true"><use href="#i-PlayCircle"/></svg>看公式演示</button>
+            </div>
+            <p>点选分数、根号、上下标，填入变量就能预览。</p>
+            <div class="source-equation" aria-label="示例公式">
+              <math display="block" aria-label="s 等于 q 与 k 的点积除以根号 d">
+                <mi>s</mi><mo>=</mo><mfrac><mrow><mi>q</mi><mo>·</mo><mi>k</mi></mrow><msqrt><mi>d</mi></msqrt></mfrac>
+              </math>
+            </div>
+            <button class="insert" data-insert="formula" aria-controls="formula-insert" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-Plus"/></svg><span>插入公式</span>
+            </button>
+          </div>
+          <div class="tool-block">
+            <div class="tool-title">
+              <h3><svg class="icon" aria-hidden="true"><use href="#i-ImagePlus"/></svg>图片</h3>
+              <button class="jump" data-jump="image"><svg class="icon" aria-hidden="true"><use href="#i-PlayCircle"/></svg>看插图演示</button>
+            </div>
+            <p>在两图之间插入新图，后面的图号和引用同步更新。</p>
+            <div class="source-image">
+              <svg role="img" aria-label="待插入的指数曲线" viewBox="0 0 260 140"><use href="#chart-exp"/></svg>
+            </div>
+            <button class="insert" data-insert="image" aria-controls="image-insert" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-Plus"/></svg><span>插入图片</span>
+            </button>
+          </div>
+          <div class="tool-block">
+            <div class="tool-title">
+              <h3><svg class="icon" aria-hidden="true"><use href="#i-Table2"/></svg>表格</h3>
+              <button class="jump" data-jump="table"><svg class="icon" aria-hidden="true"><use href="#i-PlayCircle"/></svg>看表格演示</button>
+            </div>
+            <p>从 Excel 粘贴整块数据，调整行列，补上表题。</p>
+            <div class="source-grid" lang="en">
+              <table aria-label="Example attention weights">
+                <thead><tr><th>Token</th><th>Score</th><th>Weight</th></tr></thead>
+                <tbody>
+                  <tr><td>boats</td><td>2</td><td>64.4%</td></tr>
+                  <tr><td>watch</td><td>1</td><td>23.7%</td></tr>
+                  <tr><td>the</td><td>0</td><td>8.7%</td></tr>
+                  <tr><td>to</td><td>−1</td><td>3.2%</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <button class="insert" data-insert="table" aria-controls="table-insert" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-Plus"/></svg><span>插入表格</span>
+            </button>
+          </div>
+        </div>
+        <div class="example-preview">
+          <div class="preview-bar">
+            <span>样稿预览</span>
+            <span id="change-note" lang="en" hidden>Figure 2 → Figure 3</span>
+            <button class="reset" id="reset-example" disabled><svg class="icon" aria-hidden="true"><use href="#i-RotateCcw"/></svg>还原样稿</button>
+          </div>
+          <article class="excerpt" lang="en" aria-label="Interactive example">
+            <h3>Attention and Context</h3>
+            <p><mark data-ref="raw-scores">Figure <span>1</span></mark> shows raw scores and <mark data-ref="weights">Figure <span>2</span></mark> shows attention weights.</p>
+            <div class="figure-strip">
+              <figure id="raw-scores" data-kind="image">
+                <svg role="img" aria-label="Four raw scores of 2, 1, 0 and −1" viewBox="0 0 260 140"><use href="#chart-scores"/></svg>
+                <figcaption><span data-ref="raw-scores">Figure <span>1</span></span><span class="caption-detail">. Scores.</span></figcaption>
+              </figure>
+              <button id="between" lang="zh-CN" aria-label="在两张图中间插入图片" aria-controls="image-insert">
+                <svg class="icon" aria-hidden="true"><use href="#i-Plus"/></svg>插在这里
+              </button>
+              <figure class="new-object" id="image-insert" data-kind="image" hidden>
+                <svg role="img" aria-label="Exponential curve for the four scores" viewBox="0 0 260 140"><use href="#chart-exp"/></svg>
+                <figcaption><span data-ref="image-insert">Figure <span>2</span></span><span class="caption-detail">. Exp. scores.</span></figcaption>
+              </figure>
+              <figure id="weights" data-kind="image">
+                <svg role="img" aria-label="Normalized attention weights. The first token accounts for 64.4 percent." viewBox="0 0 260 140"><use href="#chart-weights"/></svg>
+                <figcaption><span data-ref="weights">Figure <span>2</span></span><span class="caption-detail">. Weights.</span></figcaption>
+              </figure>
+            </div>
+            <p>The weights in <mark data-ref="weights">Figure <span>2</span></mark> sum to one. <mark data-ref="normalization">Eq. (<span>1</span>)</mark> defines the softmax function. <mark data-ref="tasks">Table <span>1</span></mark> lists the evaluation tasks.</p>
+            <div class="equation-row new-object" id="formula-insert" data-kind="formula" hidden>
+              <span class="number" data-ref="formula-insert">(<span>1</span>)</span>
+            </div>
+            <div class="equation-row" id="normalization" data-kind="formula">
+              <math display="block" aria-label="Softmax of the score vector">
+                <msub><mi>α</mi><mi>i</mi></msub><mo>=</mo>
+                <mfrac>
+                  <msup><mi>e</mi><msub><mi>s</mi><mi>i</mi></msub></msup>
+                  <mrow><msub><mo>∑</mo><mi>j</mi></msub><msup><mi>e</mi><msub><mi>s</mi><mi>j</mi></msub></msup></mrow>
+                </mfrac>
+              </math>
+              <span class="number" data-ref="normalization">(<span>1</span>)</span>
+            </div>
+            <div class="new-object" id="table-insert" data-kind="table" hidden></div>
+            <table id="tasks" data-kind="table">
+              <caption><span data-ref="tasks">Table <span>1</span></span>. Evaluation tasks.</caption>
+              <thead><tr><th>Task</th><th>Input</th><th>Evaluation</th></tr></thead>
+              <tbody>
+                <tr><td>Retrieval</td><td>Query</td><td>Passage recall</td></tr>
+                <tr><td>Classification</td><td>Image</td><td>Label accuracy</td></tr>
+                <tr><td>Reasoning</td><td>Problem</td><td>Answer check</td></tr>
+              </tbody>
+            </table>
+          </article>
+          <p id="number-status" class="sr-only" role="status" aria-atomic="true"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap" aria-label="文献与 AI 功能">
+      <div class="features">
+        <article>
+          <svg class="icon" aria-hidden="true"><use href="#i-HardDrive"/></svg>
+          <h3>文献和稿件留在本机</h3>
+          <p>沿用熟悉的文件夹整理 PDF。按标题、作者、DOI 或笔记检索，离线也能读写。</p>
+        </article>
+        <article>
+          <svg class="icon" aria-hidden="true"><use href="#i-FolderInput"/></svg>
+          <h3>从 Zotero 接着读</h3>
+          <p>只读连接本机 Zotero，或导入带附件的 RDF 文件夹。入库前可以先核对重复条目。</p>
+        </article>
+        <article>
+          <svg class="icon" aria-hidden="true"><use href="#i-Sparkles"/></svg>
+          <h3>用自己的 AI 读论文</h3>
+          <p>接入自己的模型，选中一段原文就能提问或翻译。也可以围绕当前页继续追问。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="templates" id="templates" aria-labelledby="templates-title">
+      <div class="wrap typeset">
+        <div class="type-copy">
+          <div class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-PanelsTopLeft"/></svg>论文模板</div>
+          <h2 id="templates-title">同一篇论文，<br>换个版式看看。</h2>
+          <p>内置 8 种论文版式和 25 种引用样式，支持导入 CSL 文件。选一个模板，看看这篇英文稿会怎么排。</p>
+          <div class="choices" role="group" aria-label="选择论文版式">
+            <button data-template="ieee" aria-pressed="true">IEEE 会议</button>
+            <button data-template="ieee-journal" aria-pressed="false">IEEE 期刊</button>
+            <button data-template="acm" aria-pressed="false">ACM SIGCONF</button>
+            <button data-template="lncs" aria-pressed="false">Springer LNCS</button>
+            <button data-template="elsevier" aria-pressed="false">Elsevier 预印本</button>
+            <button data-template="elsevier-5p" aria-pressed="false">Elsevier 5p</button>
+            <button data-template="plain" aria-pressed="false">通用单栏</button>
+            <button data-template="review" aria-pressed="false">审稿单栏</button>
+          </div>
+        </div>
+        <figure class="proof">
+          <a class="paper" href="assets/templates/ieee.pdf" title="打开 IEEE 会议 PDF 样稿" aria-label="打开 IEEE 会议 PDF 样稿">
+            <img id="sample" src="assets/templates/ieee.webp" loading="lazy" width="495" height="640" alt="IEEE 会议版式样稿首页">
+          </a>
+          <figcaption>
+            <span id="sample-title" aria-live="polite" aria-atomic="true">IEEE 会议 · 双栏</span>
+            <a class="sample-link" href="assets/templates/ieee.pdf" download>下载 PDF<svg class="icon" aria-hidden="true"><use href="#i-ArrowDownToLine"/></svg></a>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">常见问题</h2>
+      <div class="questions">
+        <details>
+          <summary>原来的 Zotero、EndNote 和 PubMed 文献能导入吗？<svg class="icon" aria-hidden="true"><use href="#i-Plus"/></svg></summary>
+          <p>可以。Zotero 支持只读连接本机资料库，也可以导入 Zotero RDF 或 JSON。EndNote 可导出 ENW 或 RIS，PubMed 可导出 NBIB。已有的 BibTeX、BibLaTeX 和 CSL JSON 文件也能直接导入。</p>
+        </details>
+        <details>
+          <summary>写论文需要自己写 LaTeX 吗？<svg class="icon" aria-hidden="true"><use href="#i-Plus"/></svg></summary>
+          <p>可以在编辑器里直接写正文，用菜单插入公式、图片、表格和交叉引用。增删图表后，编号和正文引用会跟着更新。你可以边写边看版式预览，也可以导出 Markdown 或 LaTeX 源码。</p>
+        </details>
+        <details>
+          <summary>能用自己下载的引用样式和会议模板吗？<svg class="icon" aria-hidden="true"><use href="#i-Plus"/></svg></summary>
+          <p>支持导入带文内引用和书目的 CSL 1.0 系列样式，暂不支持脚注制。当前可用 8 种内置论文版式，暂时不能直接导入任意 LaTeX 模板。通用和审稿版的正式 PDF 沿用所选 CSL，其余版式按各自的模板生成书目。投稿前请核对会议或期刊的最新要求。</p>
+        </details>
+        <details>
+          <summary>离线能写作和导出 PDF 吗？<svg class="icon" aria-hidden="true"><use href="#i-Plus"/></svg></summary>
+          <p>本地文献管理、PDF 阅读、写作和即时预览都能离线使用。生成正式 PDF 还需要在本机单独准备 Tectonic、对应的模板和字体缓存，预览版安装包不含这些排版资源。</p>
+        </details>
+        <details>
+          <summary>AI 会把整篇论文上传吗？<svg class="icon" aria-hidden="true"><use href="#i-Plus"/></svg></summary>
+          <p>文献和稿件默认保存在本机。在设置里接入兼容 Chat Completions 的模型后，只有主动提问或翻译时，才会向你配置的接口发送选区或当前页的文字。提问时可以关闭「附带本次对话」。</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="closing" aria-labelledby="get-title">
+      <div class="wrap">
+        <h2 id="get-title">从你的文献库开始。</h2>
+        <button class="primary" data-download aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-ArrowDownToLine"/></svg>下载 Paper Maker
+        </button>
+        <p>macOS · Windows</p>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap footer">
+    <a class="brand" href="#top" aria-label="Paper Maker 首页">
+      <img src="assets/mark.svg" alt="" width="36" height="36">Paper Maker
+    </a>
+    <a class="to-top repository" href="https://github.com/wqlttt/paper-maker" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    <a href="#top" class="to-top">返回顶部<svg class="icon" aria-hidden="true"><use href="#i-ArrowUp"/></svg></a>
+  </footer>
+
+  <dialog id="downloads" aria-labelledby="download-title">
+    <div class="dialog-inner">
+      <button class="plain-btn close" aria-label="关闭下载窗口" autofocus>
+        <svg class="icon" aria-hidden="true"><use href="#i-X"/></svg>
+      </button>
+      <div class="release"><i></i>桌面预览版<span class="version">v0.1.0</span></div>
+      <h2 id="download-title">下载 Paper Maker</h2>
+      <a id="mac" class="package" href="../../demo/Paper-Maker-0.1.0-macOS-arm64.zip" download>
+        <svg class="icon os" aria-hidden="true"><use href="#i-Apple"/></svg>
+        <span><b>macOS</b><small>Apple 芯片 · macOS 15 及以上</small></span>
+        <svg class="icon" aria-hidden="true"><use href="#i-ArrowDownToLine"/></svg>
+      </a>
+      <a id="win" class="package" href="../../demo/Paper-Maker-0.1.0-Windows-x64.zip" download>
+        <svg class="icon os" aria-hidden="true"><use href="#i-Windows"/></svg>
+        <span><b>Windows</b><small>Windows 11 · x64 · 需要 WebView2</small></span>
+        <svg class="icon" aria-hidden="true"><use href="#i-ArrowDownToLine"/></svg>
+      </a>
+      <p>macOS 版使用本地签名，未经 Apple 公证。Windows 便携版尚未签名。两端都内置 6 篇 AI 论文题录，原文按需下载。正式 PDF 编译需要另装 Tectonic。</p>
+      <a class="release-info" href="https://github.com/wqlttt/paper-maker/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">查看发布说明与 SHA-256 校验值 ↗</a>
+    </div>
+  </dialog>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" width="0" height="0" aria-hidden="true">
+    <symbol id="i-Play" viewBox="0 0 24 24"><path d="M6 4.8A1.3 1.3 0 0 1 8 3.68l12 7.2a1.3 1.3 0 0 1 0 2.24L8 20.32A1.3 1.3 0 0 1 6 19.2Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-Pause" viewBox="0 0 24 24"><path d="M8 5.4v13.2m8-13.2v13.2" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-PlayCircle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8.8 15.4 12 10 15.2Z" fill="currentColor" stroke-width="1.4"/></symbol>
+    <symbol id="i-Apple" viewBox="0 0 24 24"><path d="M16.8 1.1c.05 1.31-.48 2.55-1.3 3.53-.9 1.06-2.13 1.64-3.44 1.57-.1-1.26.46-2.62 1.29-3.5.85-.94 2.27-1.58 3.45-1.6ZM20.66 8.51a5.06 5.06 0 0 0-2.55 4.37c.01 2.92 2.44 4.06 2.84 4.21-.25.88-.82 2.14-1.62 3.39-.94 1.4-1.94 2.78-3.46 2.8-1.46.02-1.97-.88-3.71-.88-1.78 0-2.31.88-3.69.91-1.45.04-2.59-1.5-3.56-2.88C2.94 17.6 1.35 12.44 3.4 8.91c1-1.72 2.81-2.8 4.75-2.85 1.46-.03 2.81.95 3.69.95.9 0 2.63-1.17 4.45-1.02.76.05 2.92.31 4.37 2.52Z"/></symbol>
+    <symbol id="i-Windows" viewBox="0 0 24 24"><path d="M2 2h9.2v9.2H2zm10.8 0H22v9.2h-9.2zM2 12.8h9.2V22H2zm10.8 0H22V22h-9.2z"/></symbol>
+    <symbol id="i-LibraryBig" viewBox="0 0 24 24"><rect width="8" height="18" x="3" y="3" rx="1"></rect><path d="M7 3v18"></path><path d="M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z"></path></symbol>
+    <symbol id="i-BookOpen" viewBox="0 0 24 24"><path d="M12 7v14"></path><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path></symbol>
+    <symbol id="i-PenLine" viewBox="0 0 24 24"><path d="M13 21h8"></path><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path></symbol>
+    <symbol id="i-Quote" viewBox="0 0 24 24"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"></path><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"></path></symbol>
+    <symbol id="i-ArrowDownToLine" viewBox="0 0 24 24"><path d="M12 17V3"></path><path d="m6 11 6 6 6-6"></path><path d="M19 21H5"></path></symbol>
+    <symbol id="i-ArrowUpRight" viewBox="0 0 24 24"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></symbol>
+    <symbol id="i-Plus" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="M12 5v14"></path></symbol>
+    <symbol id="i-ChevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></symbol>
+    <symbol id="i-Menu" viewBox="0 0 24 24"><path d="M4 5h16"></path><path d="M4 12h16"></path><path d="M4 19h16"></path></symbol>
+    <symbol id="i-X" viewBox="0 0 24 24"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></symbol>
+    <symbol id="i-Maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></symbol>
+    <symbol id="i-Minimize" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3"></path><path d="M21 8h-3a2 2 0 0 1-2-2V3"></path><path d="M3 16h3a2 2 0 0 1 2 2v3"></path><path d="M16 21v-3a2 2 0 0 1 2-2h3"></path></symbol>
+    <symbol id="i-RotateCcw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></symbol>
+    <symbol id="i-HardDrive" viewBox="0 0 24 24"><line x1="22" x2="2" y1="12" y2="12"></line><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" x2="6.01" y1="16" y2="16"></line><line x1="10" x2="10.01" y1="16" y2="16"></line></symbol>
+    <symbol id="i-Sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle></symbol>
+    <symbol id="i-FolderInput" viewBox="0 0 24 24"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"></path><path d="M2 13h10"></path><path d="m9 16 3-3-3-3"></path></symbol>
+    <symbol id="i-ArrowUp" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></symbol>
+    <symbol id="i-PanelsTopLeft" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></symbol>
+    <symbol id="i-Radical" viewBox="0 0 24 24"><path d="M3 12h3.28a1 1 0 0 1 .948.684l2.298 7.934a.5.5 0 0 0 .96-.044L13.82 4.771A1 1 0 0 1 14.792 4H21"></path></symbol>
+    <symbol id="i-Table2" viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"></path></symbol>
+    <symbol id="i-Minus" viewBox="0 0 24 24"><path d="M5 12h14"></path></symbol>
+    <symbol id="i-FilePenLine" viewBox="0 0 24 24"><path d="m18.226 5.226-2.52-2.52A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.351"></path><path d="M21.378 12.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"></path><path d="M8 18h1"></path></symbol>
+    <symbol id="i-ImagePlus" viewBox="0 0 24 24"><path d="M16 5h6"></path><path d="M19 2v6"></path><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"></path><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path><circle cx="9" cy="9" r="2"></circle></symbol>
+    <symbol id="chart-scores" viewBox="0 0 260 140"><g fill="#748888" text-anchor="middle" font-size="15" font-family="Arial, sans-serif"><text x="52" y="127">2</text><text x="104" y="127">1</text><text x="156" y="127">0</text><text x="208" y="127">−1</text></g><path stroke="#d2dcd9" stroke-width="2" d="M17 70H243"/><g fill="#256c60"><rect x="35" y="10" width="34" height="60" rx="3"/><rect x="87" y="40" width="34" height="30" rx="3" fill="#458d7b"/><rect x="139" y="68" width="34" height="4" rx="2" fill="#8ab7aa"/><rect x="191" y="70" width="34" height="30" rx="3" fill="#c67b43"/></g></symbol>
+    <symbol id="chart-weights" viewBox="0 0 260 140"><g transform="rotate(-90 130 70)" fill="none" stroke-width="24"><circle cx="130" cy="70" r="50" pathLength="100" stroke="#216a5c" stroke-dasharray="63.85 36.15" stroke-dashoffset="-0.27"/><circle cx="130" cy="70" r="50" pathLength="100" stroke="#65ab91" stroke-dasharray="23.15 76.85" stroke-dashoffset="-64.67"/><circle cx="130" cy="70" r="50" pathLength="100" stroke="#b1d475" stroke-dasharray="8.15 91.85" stroke-dashoffset="-88.37"/><circle cx="130" cy="70" r="50" pathLength="100" stroke="#d5a064" stroke-dasharray="2.65 97.35" stroke-dashoffset="-97.07"/></g><text x="130" y="77" text-anchor="middle" font-family="Arial,sans-serif" font-weight="600" font-size="20" fill="#235e56">64.4%</text></symbol>
+    <symbol id="chart-exp" viewBox="0 0 260 140"><path stroke="#bfcbc8" stroke-width="2" fill="none" d="M18 8V115H247"/><path fill="#74b393" fill-opacity=".25" d="M26 114 L26.00,108.96 28.76,108.75 31.52,108.54 34.28,108.32 37.04,108.09 39.80,107.84 42.56,107.59 45.32,107.33 48.08,107.06 50.84,106.78 53.60,106.48 56.36,106.17 59.12,105.86 61.88,105.52 64.64,105.18 67.40,104.82 70.16,104.44 72.92,104.05 75.68,103.65 78.44,103.22 81.20,102.78 83.96,102.33 86.72,101.85 89.48,101.35 92.24,100.84 95.00,100.30 97.76,99.74 100.52,99.16 103.28,98.55 106.04,97.92 108.80,97.27 111.56,96.58 114.32,95.87 117.08,95.13 119.84,94.36 122.60,93.56 125.36,92.73 128.12,91.86 130.88,90.96 133.64,90.02 136.40,89.04 139.16,88.02 141.92,86.96 144.68,85.85 147.44,84.71 150.20,83.51 152.96,82.27 155.72,80.97 158.48,79.62 161.24,78.22 164.00,76.76 166.76,75.24 169.52,73.66 172.28,72.01 175.04,70.30 177.80,68.51 180.56,66.66 183.32,64.73 186.08,62.72 188.84,60.62 191.60,58.44 194.36,56.18 197.12,53.82 199.88,51.36 202.64,48.80 205.40,46.14 208.16,43.37 210.92,40.49 213.68,37.49 216.44,34.37 219.20,31.12 221.96,27.74 224.72,24.22 227.48,20.55 230.24,16.74 233.00,12.77 L233 114Z"/><polyline points="26.00,108.96 28.76,108.75 31.52,108.54 34.28,108.32 37.04,108.09 39.80,107.84 42.56,107.59 45.32,107.33 48.08,107.06 50.84,106.78 53.60,106.48 56.36,106.17 59.12,105.86 61.88,105.52 64.64,105.18 67.40,104.82 70.16,104.44 72.92,104.05 75.68,103.65 78.44,103.22 81.20,102.78 83.96,102.33 86.72,101.85 89.48,101.35 92.24,100.84 95.00,100.30 97.76,99.74 100.52,99.16 103.28,98.55 106.04,97.92 108.80,97.27 111.56,96.58 114.32,95.87 117.08,95.13 119.84,94.36 122.60,93.56 125.36,92.73 128.12,91.86 130.88,90.96 133.64,90.02 136.40,89.04 139.16,88.02 141.92,86.96 144.68,85.85 147.44,84.71 150.20,83.51 152.96,82.27 155.72,80.97 158.48,79.62 161.24,78.22 164.00,76.76 166.76,75.24 169.52,73.66 172.28,72.01 175.04,70.30 177.80,68.51 180.56,66.66 183.32,64.73 186.08,62.72 188.84,60.62 191.60,58.44 194.36,56.18 197.12,53.82 199.88,51.36 202.64,48.80 205.40,46.14 208.16,43.37 210.92,40.49 213.68,37.49 216.44,34.37 219.20,31.12 221.96,27.74 224.72,24.22 227.48,20.55 230.24,16.74 233.00,12.77" fill="none" stroke="#217760" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="26.00" cy="108.96" r="5.8" fill="#c9ef5d" stroke="#216b55" stroke-width="2.5"/><text x="26.00" y="134" text-anchor="middle" font-family="Arial, sans-serif" fill="#697b78" font-size="15">−1</text><circle cx="95.00" cy="100.30" r="5.8" fill="#c9ef5d" stroke="#216b55" stroke-width="2.5"/><text x="95.00" y="134" text-anchor="middle" font-family="Arial, sans-serif" fill="#697b78" font-size="15">0</text><circle cx="164.00" cy="76.76" r="5.8" fill="#c9ef5d" stroke="#216b55" stroke-width="2.5"/><text x="164.00" y="134" text-anchor="middle" font-family="Arial, sans-serif" fill="#697b78" font-size="15">1</text><circle cx="233.00" cy="12.77" r="5.8" fill="#c9ef5d" stroke="#216b55" stroke-width="2.5"/><text x="233.00" y="134" text-anchor="middle" font-family="Arial, sans-serif" fill="#697b78" font-size="15">2</text></symbol>
+  </svg>
+</body>
+</html>

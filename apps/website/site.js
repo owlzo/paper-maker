@@ -1,0 +1,281 @@
+'use strict'
+
+const $ = selector => document.querySelector(selector)
+const $$ = selector => Array.from(document.querySelectorAll(selector))
+
+function changeIcon(button, name) {
+  button.querySelector('use').setAttribute('href', '#i-' + name)
+}
+
+// Navigation and desktop preview packages
+const nav = $('#nav')
+const toggle = $('#nav-toggle')
+const downloads = $('#downloads')
+const quickGet = $('#quick-get')
+
+function showNav(open) {
+  nav.classList.toggle('open', open)
+  toggle.setAttribute('aria-expanded', String(open))
+  toggle.setAttribute('aria-label', open ? '收起导航' : '展开导航')
+  changeIcon(toggle, open ? 'X' : 'Menu')
+}
+toggle.addEventListener('click', event => {
+  const open = !nav.classList.contains('open')
+  showNav(open)
+  if (open && !event.detail) nav.querySelector('a').focus()
+})
+document.addEventListener('focusin', event => {
+  if (nav.classList.contains('open') && !nav.contains(event.target) && event.target !== toggle) showNav(false)
+})
+document.addEventListener('click', event => {
+  if (!toggle.contains(event.target) && nav.classList.contains('open')) showNav(false)
+})
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && nav.classList.contains('open')) {
+    showNav(false)
+    toggle.focus()
+  }
+})
+matchMedia('(max-width: 740px)').addEventListener('change', () => showNav(false))
+
+function choosePlatform(event) {
+  event.preventDefault()
+  film.pause()
+  downloads.showModal()
+}
+$$('[data-download]').forEach(button => button.addEventListener('click', choosePlatform))
+$('.close').addEventListener('click', () => downloads.close())
+downloads.addEventListener('click', event => {
+  if (event.target === downloads) downloads.close()
+})
+
+const platform = navigator.userAgentData?.platform || navigator.platform || ''
+const mobile = navigator.userAgentData?.mobile || /iPad|iPhone|Android/i.test(navigator.userAgent) ||
+  (/mac/i.test(platform) && navigator.maxTouchPoints > 0)
+if (/^win/i.test(platform) && !mobile) {
+  quickGet.href = $('#win').href
+  quickGet.title = 'Windows 11 · x64 便携测试版'
+  changeIcon(quickGet, 'Windows')
+  quickGet.querySelector('span').textContent = '下载 Windows 版'
+} else if (mobile || !/mac/i.test(platform)) {
+  $('.platform').hidden = true
+}
+
+// The seven chapters share a single, on-demand recording.
+const film = $('#film')
+const player = $('#player')
+const play = $('#play')
+const surface = $('.play-surface')
+const seek = $('#seek')
+const expand = $('#expand')
+const chapters = $$('.chapters button')
+let currentChapter = 0
+
+function label(button, title, icon) {
+  button.title = title
+  button.setAttribute('aria-label', title)
+  changeIcon(button, icon)
+}
+function reflectPlayback() {
+  const playing = !film.paused && !film.ended
+  const title = film.ended ? '重新播放' : playing ? '暂停' : '播放'
+  player.classList.toggle('is-playing', playing)
+  surface.setAttribute('aria-label', title + '演示')
+  label(play, title, film.ended ? 'RotateCcw' : playing ? 'Pause' : 'Play')
+  changeIcon(surface, film.ended ? 'RotateCcw' : 'Play')
+}
+function formatTime(seconds) {
+  return [Math.floor(seconds / 60), Math.floor(seconds % 60)]
+    .map(value => String(value).padStart(2, '0')).join(':')
+}
+function updateTime() {
+  const seconds = film.currentTime
+  $('#elapsed').textContent = formatTime(seconds)
+  seek.value = seconds
+  seek.style.setProperty('--pct', (seconds * 100 / Number(seek.max)) + '%')
+  seek.setAttribute('aria-valuetext', Math.floor(seconds) + ' 秒，共 ' + seek.max + ' 秒')
+  const nextChapter = chapters.reduce((selected, button, i) =>
+    seconds >= Number(button.dataset.time) ? i : selected, 0)
+  if (nextChapter !== currentChapter) {
+    chapters[currentChapter].setAttribute('aria-pressed', 'false')
+    chapters[nextChapter].setAttribute('aria-pressed', 'true')
+    currentChapter = nextChapter
+  }
+}
+function videoError() {
+  $('.video-error').hidden = false
+  surface.hidden = true
+}
+function start(seconds) {
+  if (typeof seconds === 'number') film.currentTime = seconds
+  film.play().catch(error => {
+    if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') videoError()
+  })
+}
+function playPause() {
+  if (film.paused) start()
+  else film.pause()
+}
+function showPlayer() {
+  const groupHeight = $('#stage').offsetHeight + $('.chapters').offsetHeight + 24
+  if (groupHeight + 28 <= window.innerHeight) {
+    $('#tour').scrollIntoView({block: 'start'})
+  } else {
+    $('#stage').scrollIntoView({block: 'center'})
+  }
+}
+$('#watch').addEventListener('click', () => {
+  showPlayer()
+  start(0)
+  play.focus({preventScroll: true})
+})
+chapters.forEach(button => button.addEventListener('click', () => {
+  const bounds = player.getBoundingClientRect()
+  if (bounds.bottom > window.innerHeight + 16 || bounds.top < 0) showPlayer()
+  start(Number(button.dataset.time))
+}))
+surface.addEventListener('click', playPause)
+play.addEventListener('click', playPause)
+// A visitor may scrub before the first play. Load only once they interact.
+function seekTo(seconds) {
+  if (film.readyState === 0 && film.preload === 'none') {
+    film.preload = 'auto'
+    film.load()
+  }
+  film.currentTime = Math.max(0, Math.min(seconds, Number(seek.max)))
+  updateTime()
+}
+seek.addEventListener('input', () => seekTo(Number(seek.value)))
+player.addEventListener('keydown', event => {
+  if (event.target !== player) return
+  if (event.key === ' ' || event.key === 'Enter') playPause()
+  else if (event.key === 'ArrowRight') seekTo(film.currentTime + 3)
+  else if (event.key === 'ArrowLeft') seekTo(film.currentTime - 3)
+  else return
+  event.preventDefault()
+})
+expand.addEventListener('click', async () => {
+  if (document.fullscreenElement) return document.exitFullscreen()
+  if (document.fullscreenEnabled && player.requestFullscreen) {
+    try { await player.requestFullscreen(); return } catch { /* use the iOS video player */ }
+  }
+  if (film.webkitEnterFullscreen) {
+    if (film.readyState === 0) {
+      film.addEventListener('loadedmetadata', () => film.webkitEnterFullscreen(), {once: true})
+      start()
+    } else film.webkitEnterFullscreen()
+  }
+})
+if (!document.fullscreenEnabled && !film.webkitEnterFullscreen) expand.hidden = true
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) label(expand, '退出全屏', 'Minimize')
+  else label(expand, '全屏', 'Maximize')
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !film.webkitDisplayingFullscreen) film.pause()
+})
+for (const event of ['play','pause','ended']) film.addEventListener(event, reflectPlayback)
+for (const event of ['timeupdate','seeked','loadedmetadata']) film.addEventListener(event, updateTime)
+film.addEventListener('error', videoError)
+film.controls = false
+surface.hidden = false
+$('.controls').hidden = false
+
+// Captions and in-text references share a stable target. Only the visible
+// objects count, in manuscript order, with one sequence per kind of object.
+const inserts = $$('[data-insert]')
+const resetExample = $('#reset-example')
+const between = $('#between')
+const imageToggle = $('[data-insert="image"]')
+const kindNames = {formula: '公式', image: '图片', table: '表格'}
+const demoTable = $('.source-grid table').cloneNode(true)
+demoTable.createCaption().innerHTML = '<span data-ref="table-insert">Table <span>1</span></span>. Example attention weights.'
+$('#table-insert').append(demoTable)
+$('#formula-insert').prepend($('.source-equation math').cloneNode(true))
+
+function renumberExample() {
+  const counts = {formula: 0, image: 0, table: 0}
+  const numbers = new Map()
+  for (const object of $$('.excerpt [data-kind]:not([hidden])')) {
+    numbers.set(object.id, ++counts[object.dataset.kind])
+  }
+  for (const label of $$('.excerpt [data-ref]')) {
+    const number = numbers.get(label.dataset.ref)
+    const field = label.querySelector('span')
+    if (number === undefined || field.textContent === String(number)) continue
+    field.textContent = number
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      label.animate([
+        {backgroundColor: '#d1f467', boxShadow: '0 0 0 3px #d1f467', offset: 0},
+        {backgroundColor: '#d1f467', boxShadow: '0 0 0 3px #d1f467', offset: .35},
+        {backgroundColor: getComputedStyle(label).backgroundColor, boxShadow: '0 0 0 0 transparent'}
+      ], {duration: 1050, easing: 'ease-out'})
+    }
+  }
+  return numbers
+}
+function renderExample() {
+  for (const button of inserts) {
+    const kind = button.dataset.insert
+    const active = button.getAttribute('aria-pressed') === 'true'
+    $('#' + kind + '-insert').hidden = !active
+    changeIcon(button, active ? 'Minus' : 'Plus')
+    button.querySelector('span').textContent = (active ? '移除' : '插入') + kindNames[kind]
+  }
+  const numbers = renumberExample()
+  const hasImage = numbers.has('image-insert')
+  between.hidden = hasImage
+  $('#change-note').hidden = !hasImage
+  resetExample.disabled = !inserts.some(button => button.getAttribute('aria-pressed') === 'true')
+  $('#number-status').textContent = '环形图和两处正文引用为 Figure ' + numbers.get('weights') +
+    '。原公式和原表格的引用为 Eq. (' + numbers.get('normalization') + ') 和 Table ' + numbers.get('tasks') + '。'
+}
+for (const button of inserts) {
+  button.addEventListener('click', () => {
+    button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'))
+    renderExample()
+  })
+}
+between.addEventListener('click', event => {
+  imageToggle.click()
+  if (event.detail === 0) imageToggle.focus({preventScroll: true})
+})
+resetExample.addEventListener('click', () => {
+  inserts.forEach(button => button.setAttribute('aria-pressed', 'false'))
+  renderExample()
+  inserts[0].focus({preventScroll:true})
+})
+for (const button of $$('[data-jump]')) {
+  button.addEventListener('click', () => {
+    const chapter = $('#' + button.dataset.jump + '-chapter')
+    showPlayer()
+    start(Number(chapter.dataset.time))
+    chapter.focus({preventScroll:true})
+  })
+}
+
+// The thumbnails and the linked PDFs come from the same set of compiled samples.
+const samples = $$('.choices button')
+// Keep the paper height and layout steady when switching between A4 and Letter.
+const a4 = new Set(['plain', 'review', 'elsevier-5p'])
+const singleColumn = new Set(['lncs','elsevier','plain','review'])
+samples.forEach(button => button.addEventListener('click', () => {
+  if (button.getAttribute('aria-pressed') === 'true') return
+  samples.forEach(option => option.setAttribute('aria-pressed', String(option === button)))
+  const id = button.dataset.template
+  const path = 'assets/templates/' + id
+  const name = button.textContent.trim()
+  const image = $('#sample')
+  image.src = path + '.webp'
+  image.alt = name + '版式样稿首页'
+  const paper = $('.paper')
+  paper.classList.toggle('a4', a4.has(id))
+  paper.title = '打开 ' + name + ' PDF 样稿'
+  paper.setAttribute('aria-label', paper.title)
+  paper.href = $('.sample-link').href = path + '.pdf'
+  $('#sample-title').textContent = name + (singleColumn.has(id) ? ' · 单栏' : ' · 双栏')
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    image.animate([{transform:'translate(-8px,-3px) rotate(-1deg)'}, {transform:'none'}],
+      {duration: 290, easing:'cubic-bezier(.2,.75,.25,1)'})
+  }
+}))

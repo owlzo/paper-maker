@@ -1,0 +1,237 @@
+[
+  {
+    "id": "arxiv-1706.03762",
+    "type": "article",
+    "title": "Attention Is All You Need",
+    "author": [
+      {
+        "given": "Ashish",
+        "family": "Vaswani"
+      },
+      {
+        "given": "Noam",
+        "family": "Shazeer"
+      },
+      {
+        "given": "Niki",
+        "family": "Parmar"
+      },
+      {
+        "given": "Jakob",
+        "family": "Uszkoreit"
+      },
+      {
+        "given": "Llion",
+        "family": "Jones"
+      },
+      {
+        "given": "Aidan N.",
+        "family": "Gomez"
+      },
+      {
+        "given": "Łukasz",
+        "family": "Kaiser"
+      },
+      {
+        "given": "Illia",
+        "family": "Polosukhin"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/1706.03762v7",
+    "publisher": "arXiv",
+    "number": "1706.03762v7",
+    "abstract": "Transformer 用自注意力机制建模词语之间的关系。论文介绍多头注意力、位置编码和编码器与解码器的连接方式，并在机器翻译任务上评估效果。\n\narXiv:1706.03762v7"
+  },
+  {
+    "id": "arxiv-1810.04805",
+    "type": "article",
+    "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+    "author": [
+      {
+        "given": "Jacob",
+        "family": "Devlin"
+      },
+      {
+        "given": "Ming-Wei",
+        "family": "Chang"
+      },
+      {
+        "given": "Kenton",
+        "family": "Lee"
+      },
+      {
+        "given": "Kristina",
+        "family": "Toutanova"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2018
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/1810.04805v2",
+    "publisher": "arXiv",
+    "number": "1810.04805v2",
+    "abstract": "BERT 通过遮蔽部分词语，让模型利用左右两侧的上下文学习语言表示。论文展示了如何用同一套预训练参数微调问答和自然语言推断等任务。\n\narXiv:1810.04805v2"
+  },
+  {
+    "id": "arxiv-2005.11401",
+    "type": "article",
+    "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+    "author": [
+      {
+        "given": "Patrick",
+        "family": "Lewis"
+      },
+      {
+        "given": "Ethan",
+        "family": "Perez"
+      },
+      {
+        "given": "Aleksandra",
+        "family": "Piktus"
+      },
+      {
+        "given": "Fabio",
+        "family": "Petroni"
+      },
+      {
+        "given": "Vladimir",
+        "family": "Karpukhin"
+      },
+      {
+        "given": "Naman",
+        "family": "Goyal"
+      },
+      {
+        "given": "Heinrich",
+        "family": "Küttler"
+      },
+      {
+        "given": "Mike",
+        "family": "Lewis"
+      },
+      {
+        "given": "Wen-tau",
+        "family": "Yih"
+      },
+      {
+        "given": "Tim",
+        "family": "Rocktäschel"
+      },
+      {
+        "given": "Sebastian",
+        "family": "Riedel"
+      },
+      {
+        "given": "Douwe",
+        "family": "Kiela"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2005.11401v4",
+    "publisher": "arXiv",
+    "number": "2005.11401v4",
+    "abstract": "RAG 先从维基百科的向量索引中检索相关段落，再结合这些证据生成答案。论文比较了整段回答共享证据和逐词切换证据的做法。\n\narXiv:2005.11401v4"
+  },
+  {
+    "id": "arxiv-1512.03385",
+    "type": "article",
+    "title": "Deep Residual Learning for Image Recognition",
+    "author": [
+      {
+        "given": "Kaiming",
+        "family": "He"
+      },
+      {
+        "given": "Xiangyu",
+        "family": "Zhang"
+      },
+      {
+        "given": "Shaoqing",
+        "family": "Ren"
+      },
+      {
+        "given": "Jian",
+        "family": "Sun"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/1512.03385v1",
+    "publisher": "arXiv",
+    "number": "1512.03385v1",
+    "abstract": "ResNet 通过捷径连接让网络学习输入到目标之间的残差。论文用图像分类实验研究网络加深时的优化困难，并展示了残差结构在检测任务上的表现。\n\narXiv:1512.03385v1"
+  },
+  {
+    "id": "arxiv-2006.11239",
+    "type": "article",
+    "title": "Denoising Diffusion Probabilistic Models",
+    "author": [
+      {
+        "given": "Jonathan",
+        "family": "Ho"
+      },
+      {
+        "given": "Ajay",
+        "family": "Jain"
+      },
+      {
+        "given": "Pieter",
+        "family": "Abbeel"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2006.11239v2",
+    "publisher": "arXiv",
+    "number": "2006.11239v2",
+    "abstract": "DDPM 将图像生成分解为逐步去噪。训练时给图像加入不同强度的噪声，生成时从随机噪声出发逐步恢复图像。文中包含生成样本和插值结果。\n\narXiv:2006.11239v2"
+  },
+  {
+    "id": "arxiv-2501.12948",
+    "type": "article",
+    "title": "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning",
+    "author": [
+      {
+        "literal": "DeepSeek-AI"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2501.12948v2",
+    "publisher": "arXiv",
+    "number": "2501.12948v2",
+    "abstract": "DeepSeek-R1 研究如何用强化学习训练语言模型进行推理。论文讨论了模型在训练中出现的自我检查和策略调整，也介绍了将推理能力蒸馏到较小模型的方法。\n\narXiv:2501.12948v2"
+  }
+]

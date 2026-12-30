@@ -1,0 +1,95 @@
+\renewcommand{\rmdefault}{ptm}
+\RequirePackage[T1]{fontenc}
+\documentclass[conference]{IEEEtran}
+\usepackage{url}
+\usepackage{xeCJK}
+\IfFontExistsTF{Songti SC}{\setCJKmainfont{Songti SC}}{\IfFontExistsTF{SimSun}{\setCJKmainfont{SimSun}}{\setCJKmainfont{Noto Serif CJK SC}}}
+\renewcommand{\rmdefault}{ptm}
+\renewcommand{\encodingdefault}{T1}
+\normalfont
+\begin{filecontents*}{references.bib}
+@misc{pm1,
+  title = {{Attention Is All You Need}},
+  author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki and Uszkoreit, Jakob and Jones, Llion and Gomez, Aidan N. and Kaiser, {\L}ukasz and Polosukhin, Illia},
+  year = {2017},
+  howpublished = {arXiv},
+  url = {https://arxiv.org/abs/1706.03762v7}
+}
+@misc{pm2,
+  title = {{BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding}},
+  author = {Devlin, Jacob and Chang, Ming-Wei and Lee, Kenton and Toutanova, Kristina},
+  year = {2018},
+  howpublished = {arXiv},
+  url = {https://arxiv.org/abs/1810.04805v2}
+}
+@misc{pm3,
+  title = {{Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks}},
+  author = {Lewis, Patrick and Perez, Ethan and Piktus, Aleksandra and Petroni, Fabio and Karpukhin, Vladimir and Goyal, Naman and K{\"u}ttler, Heinrich and Lewis, Mike and Yih, Wen-tau and Rockt{\"a}schel, Tim and Riedel, Sebastian and Kiela, Douwe},
+  year = {2020},
+  howpublished = {arXiv},
+  url = {https://arxiv.org/abs/2005.11401v4}
+}
+@misc{pm4,
+  title = {{Deep Residual Learning for Image Recognition}},
+  author = {He, Kaiming and Zhang, Xiangyu and Ren, Shaoqing and Sun, Jian},
+  year = {2015},
+  howpublished = {arXiv},
+  url = {https://arxiv.org/abs/1512.03385v1}
+}
+@misc{pm5,
+  title = {{Denoising Diffusion Probabilistic Models}},
+  author = {Ho, Jonathan and Jain, Ajay and Abbeel, Pieter},
+  year = {2020},
+  howpublished = {arXiv},
+  url = {https://arxiv.org/abs/2006.11239v2}
+}
+@misc{pm6,
+  title = {{DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning}},
+  author = {{DeepSeek-AI}},
+  year = {2025},
+  howpublished = {arXiv},
+  url = {https://arxiv.org/abs/2501.12948v2}
+}
+\end{filecontents*}
+\title{从注意力到生成模型：六篇 AI 论文导读}
+\author{\IEEEauthorblockN{Paper Maker}\IEEEauthorblockA{AI 论文阅读组}}
+\begin{document}
+\maketitle
+\begin{abstract}
+本文选取六篇预印本，比较语言模型和视觉模型处理信息的方式。我们从一个问题出发：模型如何利用已有的信息，生成对新输入的回答？
+\end{abstract}
+\begin{IEEEkeywords}
+自注意力，检索增强生成，残差网络，扩散模型
+\end{IEEEkeywords}
+\section{语言模型如何利用上下文}
+
+在翻译句子时，一个词的含义可能取决于远处的另一个词。Transformer \cite{pm1} 利用自注意力机制建立这些位置之间的联系。BERT \cite{pm2} 进一步利用左右两侧的上下文学习词语的表示。
+
+以“银行旁边有一条河”为例，读者知道“银行”指金融机构。换成英文，bank 还可以指河岸。要把这个词翻译准确，模型需要参考周围出现的是存款、贷款，还是流水、树木。把两句话并排阅读，能更直观地理解同一个词在不同语境中为什么会有不同的表示。
+
+有些问题的答案并不在上下文中。检索增强生成模型 \cite{pm3} 先从外部文档中检索相关段落，再把检索到的材料用于生成回答。
+
+假设读者问一篇论文使用了多大的训练集。仅凭标题或摘要，模型可能无法找到数字。把论文的实验部分也放进检索范围，才有机会定位到数据集的规模。此时需要分开检查两件事：检索结果是否包含相关段落，回答中的数字是否与段落一致。
+
+\section{从识别图像到生成图像}
+
+ResNet \cite{pm4} 用跨层连接帮助训练更深的神经网络。DDPM \cite{pm5} 则从逐步加噪的过程出发，训练模型逆转这一过程，最终从噪声中生成图像。
+
+把一张猫的照片交给分类器时，我们关心它能否判断图中物体的类别。若把同一张照片逐步加入噪声，图像的轮廓和纹理就会变得模糊。阅读扩散模型论文时，可以顺着正向加噪和反向采样两条路径，分别观察每一步已知的信息与需要估计的部分。
+
+两项工作的评价指标也不同。分类实验可以直接统计预测错误的样本比例。生成任务中，同样的输入条件往往允许许多种合理结果，单独展示一张清晰的图片难以说明模型能否覆盖不同的外观和构图。
+
+\section{模型如何学会推理}
+
+DeepSeek-R1 \cite{pm6} 探讨了强化学习在推理能力训练中的作用。回到 Transformer \cite{pm1} 的架构图，可以把模型如何传递信息与训练如何改变模型行为这两个问题分开讨论。
+
+例如一道有明确答案的算术题，可以借助计算程序核对最后的数值。开放式问题则更难用单个数字评分。阅读实验表格时，除了比较分数，还应核对题目来源、允许的回答长度，以及每道题尝试了几次。
+
+\section{回到原文核对证据}
+
+比较这些论文时，可以先为每篇文献记下任务、输入和评价方式，再回到原文寻找最能支持结论的图表。记录版本同样重要。预印本更新后，正文和附录的位置可能变化，保留版本号能帮助读者重新找到同一段证据。
+
+以 Transformer 为例，架构图展示了编码器和解码器之间的连接。若要回答去掉某个组件会怎样，还需查看消融实验。把这两类证据分别记下来，可以避免将结构上的直觉写成已经验证的结论。
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

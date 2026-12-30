@@ -1,0 +1,983 @@
+use crate::Result;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use image::{ImageDecoder, ImageFormat, ImageReader, Limits};
+use std::{
+    collections::HashSet,
+    env, fs,
+    io::{Cursor, Read},
+    path::PathBuf,
+    process::{Command, Stdio},
+    sync::Mutex,
+    thread,
+    time::{Duration, Instant},
+};
+use tauri::ipc::Response;
+
+const PREAMBLE: &str = include_str!("templates/ieee.tex");
+const CJK: &str = include_str!("templates/cjk.tex");
+const TEMPLATES: &[(&str, &str)] = &[
+    (PREAMBLE, "IEEEtran"),
+    (include_str!("templates/ieee-journal.tex"), "IEEEtran"),
+    (include_str!("templates/elsevier.tex"), "elsarticle-num"),
+    (include_str!("templates/elsevier-5p.tex"), "elsarticle-num"),
+    (include_str!("templates/lncs.tex"), "splncs04"),
+    (include_str!("templates/acm.tex"), "ACM-Reference-Format"),
+    (include_str!("templates/plain.tex"), ""),
+    (include_str!("templates/review.tex"), ""),
+];
+const MAX_PDF: usize = 32 * 1024 * 1024;
+const MAX_IMAGES: usize = 24;
+const MAX_IMAGE_BYTES: usize = 4 * 1024 * 1024;
+const MAX_ALL_IMAGES: usize = 16 * 1024 * 1024;
+const INVALID: &str = "仅支持由内置论文模板生成的稿件";
+static COMPILING: Mutex<()> = Mutex::new(());
+
+// Never accept a path or extension from IPC. Validate the actual raster before
+// passing the original bytes to Tectonic, without recompressing JPEG figures.
+pub fn decode_images(encoded: &[String]) -> Result<Vec<(String, Vec<u8>)>> {
+    const INVALID_IMAGE: &str = "插图必须是完整的 PNG 或 JPEG 图片";
+    const IMAGE_LIMIT: &str = "每张插图最多 4 MB，所有插图合计最多 16 MB";
+    const PIXEL_LIMIT: &str = "插图边长不能超过 8192 像素，单张最多 1600 万像素";
+    if encoded.len() > MAX_IMAGES {
+        return Err("每篇论文最多支持 24 张插图".into());
+    }
+    let mut total = 0;
+    let mut images = Vec::with_capacity(encoded.len());
+    for (i, src) in encoded.iter().enumerate() {
+        if src.len() > MAX_IMAGE_BYTES.div_ceil(3) * 4 {
+            return Err(IMAGE_LIMIT.into());
+        }
+        let bytes = STANDARD.decode(src).map_err(|_| INVALID_IMAGE)?;
+        total += bytes.len();
+        if bytes.len() > MAX_IMAGE_BYTES || total > MAX_ALL_IMAGES {
+            return Err(IMAGE_LIMIT.into());
+        }
+        let format = image::guess_format(&bytes).map_err(|_| INVALID_IMAGE)?;
+        let ext = match format {
+            ImageFormat::Png if bytes.ends_with(b"\0\0\0\0IEND\xaeB\x60\x82") => "png",
+            ImageFormat::Jpeg if bytes.ends_with(b"\xff\xd9") => "jpg",
+            _ => return Err(INVALID_IMAGE.into()),
+        };
+        let mut limits = Limits::default();
+        limits.max_image_width = Some(8192);
+        limits.max_image_height = Some(8192);
+        limits.max_alloc = Some(128 * 1024 * 1024);
+        let mut reader = ImageReader::with_format(Cursor::new(&bytes), format);
+        reader.limits(limits);
+        let decoder = reader.into_decoder().map_err(|err| match err {
+            image::ImageError::Limits(_) => PIXEL_LIMIT,
+            _ => INVALID_IMAGE,
+        })?;
+        let (width, height) = decoder.dimensions();
+        if width == 0 || height == 0 || u64::from(width) * u64::from(height) > 16_000_000 {
+            return Err(PIXEL_LIMIT.into());
+        }
+        image::DynamicImage::from_decoder(decoder).map_err(|_| INVALID_IMAGE)?;
+        images.push((format!("pm-image-{}.{ext}", i + 1), bytes));
+    }
+    Ok(images)
+}
+
+// Keep the IPC surface narrower than a general TeX interpreter. Only the
+// built-in preambles can load packages. Filenames are always application-defined.
+fn split_source<'a>(
+    tex: &'a str,
+    images: &[(String, Vec<u8>)],
+) -> Result<(String, Option<&'a str>)> {
+    if tex.len() > 1024 * 1024 {
+        return Err("稿件超过本地排版的 1 MB 上限，请导出源码".into());
+    }
+    if tex.contains("^^")
+        || tex
+            .chars()
+            .any(|c| c.is_control() && !matches!(c, '\r' | '\n' | '\t'))
+    {
+        return Err(INVALID.into());
+    }
+    let (rest, bst) = TEMPLATES
+        .iter()
+        .find_map(|&(header, bst)| tex.strip_prefix(header).map(|tail| (tail, bst)))
+        .ok_or(INVALID)?;
+    let fonts = if bst == "ACM-Reference-Format" {
+        include_str!("templates/acm-cjk.tex")
+    } else {
+        CJK
+    };
+    let rest = rest.strip_prefix(fonts).unwrap_or(rest);
+    let header = &tex[..tex.len() - rest.len()];
+    // Extract the embedded data before compiling. Rewriting a filecontents*
+    // block at every TeX pass otherwise triggers unnecessary extra reruns.
+    let (body, bib) = if let Some(contents) = rest
+        .trim_start()
+        .strip_prefix(r"\begin{filecontents*}{references.bib}")
+    {
+        let (bib, rest) = contents.split_once(r"\end{filecontents*}").ok_or(INVALID)?;
+        let is_entry = |line: &str| {
+            let first = line.lines().next().unwrap_or("");
+            let Some((kind, number)) = first.strip_suffix(',').and_then(|s| s.split_once("{pm"))
+            else {
+                return false;
+            };
+            matches!(
+                kind,
+                "@misc"
+                    | "@article"
+                    | "@inproceedings"
+                    | "@book"
+                    | "@incollection"
+                    | "@phdthesis"
+                    | "@techreport"
+            ) && !number.is_empty()
+                && number.bytes().all(|c| c.is_ascii_digit())
+        };
+        if bst.is_empty()
+            || !is_entry(bib.trim_start())
+            || bib
+                .lines()
+                .any(|s| s.trim_start().starts_with('@') && !is_entry(s))
+        {
+            return Err(INVALID.into());
+        }
+        validate_commands(bib, true, bst, &[])?;
+        (rest.trim(), Some(bib))
+    } else {
+        (rest.trim(), None)
+    };
+    let content = body.strip_suffix(r"\end{document}").ok_or(INVALID)?;
+    let valid_title = if bst == "elsarticle-num" {
+        content.starts_with("\\begin{document}\n\\begin{frontmatter}\n\\title{")
+            && content.contains(r"\end{frontmatter}")
+    } else {
+        content.starts_with(r"\title{") && content.contains(r"\begin{document}")
+    };
+    if !valid_title
+        || bib.is_some() != content.contains(r"\bibliographystyle{")
+        || bib.is_some() != content.contains(r"\bibliography{")
+    {
+        return Err(INVALID.into());
+    }
+    validate_commands(content, false, bst, images)?;
+    Ok((format!("{header}{body}\n"), bib))
+}
+
+fn validate_commands(
+    mut text: &str,
+    bib: bool,
+    bst: &str,
+    mut images: &[(String, Vec<u8>)],
+) -> Result<()> {
+    // Resolve at the end so text may refer to a figure that follows it.
+    let mut labels = HashSet::new();
+    let mut references = HashSet::new();
+    while let Some((plain, rest)) = text.split_once('\\') {
+        if plain.contains('%') {
+            return Err(INVALID.into());
+        }
+        let size = rest
+            .bytes()
+            .take_while(u8::is_ascii_alphabetic)
+            .count()
+            .max(1);
+        let (name, args) = rest.split_at_checked(size).ok_or(INVALID)?;
+        text = match name {
+            "%" | "#" | "&" | "$" | "_" | "{" | "}" | "textbackslash" | "textasciitilde"
+            | "textasciicircum" | "textless" | "textgreater" | "L" | "l" | "O" | "o" | "ss"
+            | "ae" | "AE" | "aa" | "AA" | "oe" | "OE" | "\"" | "'" | "`" | "c" | "v" | "k"
+            | "u" | "r" | "H" | "~" | "^" | "." => args,
+            _ if bib => return Err(INVALID.into()),
+            "(" => formula(args, r"\)")?,
+            "ref" => {
+                let (key, tail) = reference_key(args)?;
+                references.insert(key);
+                tail
+            }
+            "title" | "author" | "maketitle" | "section" | "textbf" | "textit" | "newline" => args,
+            "IEEEauthorblockN" | "IEEEauthorblockA" | "thanks" if bst == "IEEEtran" => args,
+            "address" | "sep" if bst == "elsarticle-num" => args,
+            "institute" | "and" if bst == "splncs04" => args,
+            "keywords" if matches!(bst, "splncs04" | "ACM-Reference-Format") => args,
+            "affiliation" | "institution" | "country" if bst == "ACM-Reference-Format" => args,
+            "pmaffiliation" | "pmchineselabels" | "pmreference" | "textsuperscript"
+            | "allowbreak"
+                if bst.is_empty() =>
+            {
+                args
+            }
+            "begin" | "end" => {
+                let (environment, tail) = args
+                    .strip_prefix('{')
+                    .and_then(|r| r.split_once('}'))
+                    .ok_or(INVALID)?;
+                match environment {
+                    "document" if name == "begin" => tail,
+                    "abstract" => tail,
+                    "equation" if name == "begin" => {
+                        let tail = optional_label(tail, "pmeq-", &mut labels)?;
+                        formula(tail, r"\end{equation}")?
+                    }
+                    "figure" if name == "begin" => {
+                        let ((filename, _), remaining) = images.split_first().ok_or(INVALID)?;
+                        images = remaining;
+                        figure(tail, filename, &mut labels)?
+                    }
+                    "table" if name == "begin" => table(tail, &mut labels)?,
+                    "IEEEkeywords" if bst == "IEEEtran" => tail,
+                    "frontmatter" | "keyword" if bst == "elsarticle-num" => tail,
+                    _ => return Err(INVALID.into()),
+                }
+            }
+            "bibliographystyle" if !bst.is_empty() => args
+                .strip_prefix('{')
+                .and_then(|r| r.strip_prefix(bst))
+                .and_then(|r| r.strip_prefix('}'))
+                .ok_or(INVALID)?,
+            "bibliography" if !bst.is_empty() => {
+                args.strip_prefix("{references}").ok_or(INVALID)?
+            }
+            "cite" if !bst.is_empty() => {
+                let (id, tail) = args
+                    .strip_prefix("{pm")
+                    .and_then(|r| r.split_once('}'))
+                    .ok_or(INVALID)?;
+                if id.is_empty() || !id.bytes().all(|c| c.is_ascii_digit()) {
+                    return Err(INVALID.into());
+                }
+                tail
+            }
+            _ => return Err(INVALID.into()),
+        };
+    }
+    if text.contains('%') || !images.is_empty() {
+        return Err(INVALID.into());
+    }
+    if !references.is_subset(&labels) {
+        return Err("交叉引用的目标不存在，请在正文中重新选择公式、图片或表格".into());
+    }
+    Ok(())
+}
+
+fn reference_key(args: &str) -> Result<(&str, &str)> {
+    let (key, tail) = args
+        .strip_prefix('{')
+        .and_then(|s| s.split_once('}'))
+        .ok_or(INVALID)?;
+    let (kind, id) = key.split_once('-').ok_or(INVALID)?;
+    if !matches!(kind, "pmeq" | "pmfig" | "pmtab")
+        || id.len() != 32
+        || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return Err(INVALID.into());
+    }
+    Ok((key, tail))
+}
+
+// A label is only legal directly after the counter is set, on its own line.
+// Existing drafts can still emit unlabelled objects.
+fn optional_label<'a>(
+    text: &'a str,
+    prefix: &str,
+    labels: &mut HashSet<&'a str>,
+) -> Result<&'a str> {
+    let Some(args) = text
+        .strip_prefix("\n\\label")
+        .or_else(|| text.strip_prefix("\r\n\\label"))
+    else {
+        return Ok(text);
+    };
+    let (key, tail) = reference_key(args)?;
+    if !key.starts_with(prefix) || !labels.insert(key) {
+        return Err(INVALID.into());
+    }
+    tail.strip_prefix('\n')
+        .or_else(|| tail.strip_prefix("\r\n"))
+        .ok_or_else(|| INVALID.into())
+}
+
+// Formula commands are never available to captions, the bibliography or plain
+// text. The editor emits grouped scripts and explicit arguments for operators.
+fn formula<'a>(text: &'a str, end: &str) -> Result<&'a str> {
+    let (expr, tail) = text.split_once(end).ok_or(INVALID)?;
+    let expr = expr.trim_matches(['\r', '\n', ' ']);
+    if expr.is_empty() || expr.len() > 4096 {
+        return Err(INVALID.into());
+    }
+    math_group(expr, "", 0)?;
+    Ok(tail)
+}
+
+fn math_group<'a>(mut text: &'a str, end: &str, depth: usize) -> Result<&'a str> {
+    if depth > 48 {
+        return Err(INVALID.into());
+    }
+    while !text.is_empty() {
+        if !end.is_empty() && text.starts_with(end) {
+            return Ok(&text[end.len()..]);
+        }
+        let byte = text.as_bytes()[0];
+        if byte.is_ascii_alphanumeric() || b" +-=<>/()[],.:;!|".contains(&byte) {
+            text = &text[1..];
+            continue;
+        }
+        let groups = match byte {
+            b'{' => 1,
+            b'_' | b'^' => {
+                text = &text[1..];
+                1
+            }
+            b'\\' => {
+                let rest = &text[1..];
+                let len = rest.bytes().take_while(u8::is_ascii_alphabetic).count();
+                let (command, args) = rest.split_at(len);
+                text = args;
+                match command {
+                    "frac" => 2,
+                    "sqrt" => 1,
+                    "mathrm" => {
+                        let (word, tail) = args
+                            .strip_prefix('{')
+                            .and_then(|s| s.split_once('}'))
+                            .ok_or(INVALID)?;
+                        if word.is_empty() || !word.bytes().all(|c| c.is_ascii_alphabetic()) {
+                            return Err(INVALID.into());
+                        }
+                        text = tail;
+                        0
+                    }
+                    "left" => {
+                        text = math_group(
+                            args.strip_prefix('(').ok_or(INVALID)?,
+                            r"\right)",
+                            depth + 1,
+                        )?;
+                        0
+                    }
+                    "sum" | "prod" | "int" | "alpha" | "beta" | "gamma" | "delta" | "epsilon"
+                    | "theta" | "lambda" | "mu" | "pi" | "sigma" | "tau" | "phi" | "omega"
+                    | "Delta" | "Sigma" | "Omega" | "times" | "div" | "pm" | "neq" | "approx"
+                    | "leq" | "geq" | "infty" | "cdot" | "in" | "partial" | "nabla" | "to" => 0,
+                    _ => return Err(INVALID.into()),
+                }
+            }
+            _ => return Err(INVALID.into()),
+        };
+        for _ in 0..groups {
+            text = math_group(text.strip_prefix('{').ok_or(INVALID)?, "}", depth + 1)?;
+        }
+    }
+    if !end.is_empty() {
+        return Err(INVALID.into());
+    }
+    Ok(text)
+}
+
+fn expect<'a>(text: &'a str, token: &str) -> Result<&'a str> {
+    text.trim_start()
+        .strip_prefix(token)
+        .ok_or_else(|| INVALID.into())
+}
+
+// Captions and cells permit only escaped text, including accents and escaped
+// braces. Delimiters inside those sequences do not finish the field.
+fn escaped_field<'a>(text: &'a str, end: &str) -> Result<&'a str> {
+    let mut depth = 0;
+    let mut chars = text.char_indices();
+    while let Some((i, ch)) = chars.next() {
+        if depth == 0 && text[i..].starts_with(end) {
+            validate_commands(&text[..i], true, "", &[])?;
+            return Ok(&text[i + end.len()..]);
+        }
+        match ch {
+            '\\' => {
+                chars.next().ok_or(INVALID)?;
+            }
+            '{' if depth < 8 => depth += 1,
+            '}' if depth > 0 => depth -= 1,
+            '{' | '}' | '#' | '$' | '&' | '%' | '^' | '_' | '~' => return Err(INVALID.into()),
+            _ => {}
+        }
+    }
+    Err(INVALID.into())
+}
+
+fn figure<'a>(text: &'a str, filename: &str, labels: &mut HashSet<&'a str>) -> Result<&'a str> {
+    let text = expect(text, "[htbp]")?;
+    let text = expect(text, r"\centering")?;
+    let text = expect(text, r"\includegraphics[width=")?;
+    let (width, text) = text.split_once(r"\linewidth]{").ok_or(INVALID)?;
+    if width != "1.00" && !matches!(width.as_bytes(), [b'0', b'.', b'1'..=b'9', b'0'..=b'9']) {
+        return Err(INVALID.into());
+    }
+    let text = text
+        .strip_prefix(filename)
+        .and_then(|s| s.strip_prefix('}'))
+        .ok_or(INVALID)?;
+    let text = escaped_field(expect(text, r"\caption{")?, "}")?;
+    let text = optional_label(text, "pmfig-", labels)?;
+    expect(text, r"\end{figure}")
+}
+
+fn table<'a>(text: &'a str, labels: &mut HashSet<&'a str>) -> Result<&'a str> {
+    let text = expect(text, "[htbp]")?;
+    let text = expect(text, r"\centering")?;
+    let text = escaped_field(expect(text, r"\caption{")?, "}")?;
+    let text = optional_label(text, "pmtab-", labels)?;
+    let text = expect(text, r"\small")?;
+    let text = expect(text, r"\begin{tabular}{")?;
+    // Match one of eight fixed layouts; never accept a caller-defined column macro.
+    let (cols, text) = (1..=8)
+        .find_map(|n| {
+            let spec = format!(r"p{{\dimexpr\linewidth/{n}-2\tabcolsep\relax}}").repeat(n);
+            text.strip_prefix(&spec)?
+                .strip_prefix('}')
+                .map(|rest| (n, rest))
+        })
+        .ok_or(INVALID)?;
+    let mut text = expect(text, r"\hline")?;
+    for row in 0..18 {
+        for col in 0..cols {
+            let delimiter = if col + 1 == cols { r"\\" } else { "&" };
+            text = if row == 0 {
+                let rest = escaped_field(expect(text, r"\textbf{")?, "}")?;
+                expect(rest, delimiter)?
+            } else {
+                escaped_field(text, delimiter)?
+            };
+        }
+        if row == 0 {
+            text = expect(text, r"\hline")?;
+        } else if let Some(rest) = text.trim_start().strip_prefix(r"\hline") {
+            return expect(expect(rest, r"\end{tabular}")?, r"\end{table}");
+        }
+    }
+    Err(INVALID.into())
+}
+
+fn executable() -> Result<PathBuf> {
+    let custom = env::var("PAPER_MAKER_TECTONIC").ok();
+    let mut candidates = vec![custom.as_deref(), option_env!("PAPER_MAKER_TECTONIC")];
+    #[cfg(target_os = "macos")]
+    candidates.push(Some("/opt/homebrew/bin/tectonic"));
+    #[cfg(unix)]
+    candidates.extend([Some("/usr/local/bin/tectonic"), Some("/usr/bin/tectonic")]);
+    #[cfg(windows)]
+    candidates.push(Some(r"C:\Program Files\Tectonic\tectonic.exe"));
+
+    candidates
+        .into_iter()
+        .flatten()
+        .filter_map(|name| match name.strip_prefix("~/") {
+            Some(relative) => Some(env::home_dir()?.join(relative)),
+            None => Some(PathBuf::from(name)),
+        })
+        .find(|file| file.is_absolute() && file.is_file())
+        .ok_or_else(|| "未找到本机 PDF 排版工具 Tectonic，可继续使用即时预览".into())
+}
+
+pub fn check_pdf(bytes: &[u8]) -> Result<()> {
+    if bytes.len() > MAX_PDF {
+        return Err("排版结果超过 32 MB".into());
+    }
+    if !bytes.starts_with(b"%PDF-") {
+        return Err("未生成有效的 PDF 文件".into());
+    }
+    Ok(())
+}
+
+fn compile(tex: &str, encoded: &[String]) -> Result<Vec<u8>> {
+    let _guard = COMPILING
+        .try_lock()
+        .map_err(|_| "上一份稿件还在排版，请稍后重试")?;
+    let images = decode_images(encoded)?;
+    let (manuscript, bib) = split_source(tex, &images)?;
+    let binary = executable()?;
+    let mut builder = tempfile::Builder::new();
+    builder.prefix("paper-maker-");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(fs::Permissions::from_mode(0o700));
+    }
+    let work = builder.tempdir().map_err(|_| "无法创建临时排版目录")?;
+    let dir = work.path();
+    fs::write(dir.join("paper.tex"), &manuscript).map_err(|_| "无法写入临时排版目录")?;
+    if let Some(bib) = bib {
+        fs::write(dir.join("references.bib"), bib).map_err(|_| "无法写入临时参考文献")?;
+    }
+    for (name, bytes) in images {
+        fs::write(dir.join(name), bytes).map_err(|_| "无法写入临时插图")?;
+    }
+    let mut cmd = Command::new(binary);
+    cmd.current_dir(dir)
+        .env_clear()
+        .args(["--untrusted", "-C", "--keep-logs"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    // acmart reads its log via hyperxmp. Tectonic then classifies the log as an
+    // intermediate. Keep it for the checks below, inside the private tempdir.
+    if manuscript.starts_with(include_str!("templates/acm.tex")) {
+        cmd.arg("--keep-intermediates");
+    }
+    cmd.arg("paper.tex");
+    for key in [
+        "HOME",
+        "USERPROFILE",
+        "LOCALAPPDATA",
+        "APPDATA",
+        "SystemRoot",
+        "XDG_CACHE_HOME",
+    ] {
+        if let Some(value) = env::var_os(key) {
+            cmd.env(key, value);
+        }
+    }
+    for key in ["TMPDIR", "TMP", "TEMP"] {
+        cmd.env(key, dir);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    }
+    let mut child = cmd
+        .spawn()
+        .map_err(|_| "无法启动 Tectonic，请检查安装和权限")?;
+    let start = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => break,
+            Ok(Some(_)) => {
+                return Err("排版失败，请检查本机 Tectonic 的离线资源、字体和稿件内容".into());
+            }
+            Ok(None) if start.elapsed() < Duration::from_secs(30) => {
+                thread::sleep(Duration::from_millis(25))
+            }
+            result => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(if result.is_err() {
+                    "排版进程出错"
+                } else {
+                    "排版超过 30 秒，已停止"
+                }
+                .into());
+            }
+        }
+    }
+
+    // Never expose compiler logs, which can contain draft text and local paths.
+    // XeTeX may write raw font diagnostics in an otherwise textual log.
+    // Check ASCII warnings even when those unrelated bytes are not UTF-8.
+    let bytes = fs::read(dir.join("paper.log")).map_err(|_| "无法核对排版日志")?;
+    let log = String::from_utf8_lossy(&bytes);
+    if log.contains("Missing character:") || log.contains("Invalid UTF-8") {
+        return Err("当前字体缺少稿件中的字符，请检查特殊符号或导出 LaTeX 源码".into());
+    }
+    if log.contains("undefined citations") || log.contains("undefined references") {
+        return Err("有引用未能生成，请检查文献引用和交叉引用".into());
+    }
+    let mut pdf = Vec::new();
+    fs::File::open(dir.join("paper.pdf"))
+        .and_then(|f| f.take(MAX_PDF as u64 + 1).read_to_end(&mut pdf))
+        .map_err(|_| "无法读取排版结果")?;
+    check_pdf(&pdf)?;
+    Ok(pdf)
+}
+
+#[tauri::command]
+pub async fn compile_paper(tex: String, images: Option<Vec<String>>) -> Result<Response> {
+    tauri::async_runtime::spawn_blocking(move || {
+        compile(&tex, images.as_deref().unwrap_or_default())
+    })
+    .await
+    .map_err(|_| "本地排版任务中断")?
+    .map(Response::new)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PLAIN: &str = r"\title{2026 \& IEEE}
+\author{}\begin{document}\maketitle
+\section{Results}\textbf{100\%}\newline{}\textit{Done.}
+\end{document}";
+    const REFERENCES: &str = r#"\begin{filecontents*}{references.bib}
+@misc{pm1,
+  title = {{A \& B}},
+  author = {{\L}ukasz Kaiser and Heinrich K{\"u}ttler},
+  year = {2026}
+}
+\end{filecontents*}
+\title{IEEE sample}
+\author{\IEEEauthorblockN{Paper Maker}}
+\begin{document}\maketitle
+A reference \cite{pm1}.
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}"#;
+
+    fn mixed_references() -> String {
+        REFERENCES
+            .replace(
+                "@misc{pm1,",
+                r"@article{pm2,
+  title = {{A journal paper}},
+  author = {Demo, Alex},
+  journal = {Test \& Demo},
+  year = {2026},
+  volume = {22},
+  number = {5},
+  pages = {11--15},
+  doi = {10.1234/sample\_a},
+  note = {doi: 10.1234/sample\_a}
+}
+@misc{pm1,",
+            )
+            .replace("A reference", r"Article \cite{pm2}. A reference")
+    }
+
+    #[test]
+    fn split_builtin_documents() {
+        let plain = format!("{PREAMBLE}{PLAIN}\n");
+        assert_eq!(split_source(&plain, &[]).unwrap(), (plain.clone(), None));
+        let sample = format!("{PREAMBLE}{CJK}{REFERENCES}");
+        let (tex, bib) = split_source(&sample, &[]).unwrap();
+        assert!(tex.starts_with(&format!("{PREAMBLE}{CJK}")));
+        assert!(!tex.contains("filecontents"));
+        assert!(bib.unwrap().contains(r"{\L}ukasz"));
+        let mixed = format!("{PREAMBLE}{}", mixed_references());
+        assert!(split_source(&mixed, &[]).is_ok());
+        assert!(split_source(&mixed.replace("@misc", "@preamble"), &[]).is_err());
+        for kind in [
+            "@book",
+            "@inproceedings",
+            "@techreport",
+            "@phdthesis",
+            "@incollection",
+        ] {
+            assert!(split_source(&mixed.replace("@article", kind), &[]).is_ok());
+        }
+        for kind in ["@string", "@preamble", "@other", "@book{pm1} @string"] {
+            assert!(split_source(&mixed.replace("@article", kind), &[]).is_err());
+        }
+        assert!(split_source(&mixed.replace("Demo, Alex", r"\input{other}"), &[]).is_err());
+    }
+
+    #[test]
+    fn rejects_non_template_content() {
+        let sample = format!("{PREAMBLE}{REFERENCES}");
+        for (a, b) in [
+            ("A reference", r"\input{elsewhere}"),
+            ("A reference", "^^5c"),
+            ("A reference", "%comment"),
+            ("A reference", r"\begin{filecontents*}{another}"),
+            ("A reference", r"\begin{other}"),
+            ("A reference", r"\usepackage{x}"),
+            ("A reference", "\0"),
+            ("A reference", r"\cite{other}"),
+            ("references.bib", "../references.bib"),
+            ("@misc", "@preamble"),
+            ("Kaiser", r"\input{other}"),
+            ("{references}", "{../other}"),
+            ("{IEEEtran}", "{../other}"),
+        ] {
+            assert!(split_source(&sample.replace(a, b), &[]).is_err(), "{b:?}");
+        }
+        assert!(split_source(PLAIN, &[]).is_err());
+        assert!(
+            split_source(
+                &format!("{PREAMBLE}{PLAIN}{}", " ".repeat(1024 * 1024)),
+                &[]
+            )
+            .is_err()
+        );
+        assert!(check_pdf(b"broken").is_err());
+    }
+
+    #[test]
+    fn template_boundaries() {
+        for &(header, bst) in TEMPLATES {
+            let body = if bst == "elsarticle-num" {
+                "\\begin{document}\n\\begin{frontmatter}\n\\title{Test}\n\\end{frontmatter}\n\\end{document}"
+            } else {
+                PLAIN
+            };
+            let sample = format!("{header}{body}");
+            assert!(split_source(&sample, &[]).is_ok());
+            for injected in [
+                r"\input{other}",
+                r"\bibliographystyle{wrong}",
+                r"\usepackage{foo}",
+                r"\write18{foo}",
+            ] {
+                assert!(
+                    split_source(
+                        &sample.replace("title{", &format!("title{{{injected}")),
+                        &[]
+                    )
+                    .is_err()
+                );
+            }
+            if bst != "IEEEtran" {
+                assert!(split_source(&format!("{header}{REFERENCES}"), &[]).is_err());
+            }
+        }
+    }
+
+    fn with_body(body: &str) -> String {
+        format!("{PREAMBLE}{}", PLAIN.replace("Done.", body))
+    }
+
+    #[test]
+    fn math_is_restricted_to_balanced_editor_expressions() {
+        let valid = r"\(\sum_{i=1}^{n}{x}_{i}\to \infty\)
+\begin{equation}
+A(Q,K,V)=\mathrm{softmax}\left(\frac{Q{K}^{T}}{\sqrt{{d}_{k}}}\right)V
+\end{equation}";
+        assert!(split_source(&with_body(valid), &[]).is_ok());
+        for expr in [
+            r"\(",
+            r"\)",
+            r"\(\)",
+            r"\sqrt{3}",
+            r"\(\sqrt\)",
+            r"\(\frac{x}\)",
+            r"\(\left(x\)",
+            r"\(\right)\)",
+            r"\(\mathrm{a\input{x}}\)",
+            r"\(\alpha%ignored\)",
+            r"\(x}y{\)",
+            r"\(z_1\)",
+            r"\(\includegraphics{a}\)",
+            r"\begin{equation}x\)",
+            r"\begin{equation}\end{document}\end{equation}",
+            r"\begin{equation}\input{file}\end{equation}",
+            r"\(\begin{equation}x\end{equation}\)",
+        ] {
+            assert!(split_source(&with_body(expr), &[]).is_err(), "{expr}");
+        }
+        let too_deep = format!(r"\({}x{}\)", "{".repeat(49), "}".repeat(49));
+        assert!(split_source(&with_body(&too_deep), &[]).is_err());
+        let too_long = format!(r"\({}\)", "x".repeat(4097));
+        assert!(split_source(&with_body(&too_long), &[]).is_err());
+        let bib = format!("{PREAMBLE}{}", REFERENCES.replace("Kaiser", r"\(\alpha\)"));
+        assert!(split_source(&bib, &[]).is_err());
+    }
+
+    fn test_raster(width: u32, format: ImageFormat) -> String {
+        let mut bytes = Cursor::new(Vec::new());
+        image::DynamicImage::new_rgb8(width, 4)
+            .write_to(&mut bytes, format)
+            .unwrap();
+        STANDARD.encode(bytes.into_inner())
+    }
+
+    #[test]
+    fn image_data_must_be_bounded_and_decodable() {
+        for bad in [
+            "not base64".to_string(),
+            STANDARD.encode(b"<svg/>"),
+            STANDARD.encode(b"\x89PNG\r\n\x1a\n\0\0\0\0IEND\xaeB\x60\x82"),
+            STANDARD.encode(b"\xff\xd8\xff\x00\xff\xd9"),
+            test_raster(8193, ImageFormat::Png),
+            STANDARD.encode(vec![0; MAX_IMAGE_BYTES + 1]),
+        ] {
+            assert!(decode_images(&[bad]).is_err());
+        }
+        let small = test_raster(8, ImageFormat::Jpeg);
+        assert!(decode_images(&vec![small.clone(); MAX_IMAGES + 1]).is_err());
+        assert_eq!(
+            decode_images(&vec![small; MAX_IMAGES]).unwrap().len(),
+            MAX_IMAGES
+        );
+    }
+
+    const FIGURE: &str = r"\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{pm-image-1.png}
+\caption{Image \& chart at 85\% \{test\}}
+\end{figure}";
+
+    #[test]
+    fn graphics_must_match_the_ordered_attachments_exactly() {
+        let png = test_raster(8, ImageFormat::Png);
+        let jpg = test_raster(6, ImageFormat::Jpeg);
+        let images = decode_images(&[png, jpg]).unwrap();
+        assert_eq!(images[0].0, "pm-image-1.png");
+        assert_eq!(images[1].0, "pm-image-2.jpg");
+        let second = FIGURE.replace("1.png", "2.jpg").replace("0.85", "1.00");
+        let text = with_body(&format!("{FIGURE}\n{second}"));
+        assert!(split_source(&text, &images).is_ok());
+        assert!(split_source(&text, &images[..1]).is_err());
+        assert!(split_source(&with_body(FIGURE), &images).is_err());
+        for (from, to) in [
+            ("1.png", "1.jpg"),
+            ("pm-image-", "../pm-image-"),
+            ("pm-image-", r"C:\pm-image-"),
+            ("pm-image-", "/pm-image-"),
+            ("pm-image-", r"\input{other}"),
+            ("2.jpg", "1.png"),
+            ("0.85", "0.09"),
+            ("1.00", "1.01"),
+            ("0.85", "1,angle=90,width=0.85"),
+            ("Image", r"\input{foo}"),
+        ] {
+            assert!(
+                split_source(&text.replace(from, to), &images).is_err(),
+                "{to}"
+            );
+        }
+        let raw = with_body(r"\includegraphics[width=0.85\linewidth]{pm-image-1.png}");
+        assert!(split_source(&raw, &images[..1]).is_err());
+    }
+
+    const TABLE: &str = r"\begin{table}[htbp]
+\centering
+\caption{Results \& comparisons}
+\small
+\begin{tabular}{p{\dimexpr\linewidth/2-2\tabcolsep\relax}p{\dimexpr\linewidth/2-2\tabcolsep\relax}}
+\hline
+\textbf{Method} & \textbf{Score} \\
+\hline
+A \& B & 85\% \\
+\hline
+\end{tabular}
+\end{table}";
+
+    const EQUATION: &str = r"\begin{equation}
+\label{pmeq-0123456789abcdef0123456789abcdef}
+x+y
+\end{equation}";
+    const EQUATION_REF: &str = r"Eq.~(\ref{pmeq-0123456789abcdef0123456789abcdef})";
+
+    #[test]
+    fn cross_references_resolve_before_and_after_their_objects() {
+        let figure = FIGURE.replace(
+            r"\end{figure}",
+            r"\label{pmfig-a123456789abcdef0123456789abcdef}
+\end{figure}",
+        );
+        let table = TABLE.replace(
+            r"\small",
+            r"\label{pmtab-b123456789abcdef0123456789abcdef}
+\small",
+        );
+        let refs = format!(
+            r"{EQUATION_REF}, Fig.~\ref{{pmfig-a123456789abcdef0123456789abcdef}}, Table~\ref{{pmtab-b123456789abcdef0123456789abcdef}}."
+        );
+        let text = with_body(&format!("{refs}\n{table}\n{EQUATION}\n{figure}\n{refs}"));
+        let images = decode_images(&[test_raster(8, ImageFormat::Png)]).unwrap();
+        assert!(split_source(&text, &images).is_ok());
+        for (from, to) in [
+            ("pmfig-", "pmeq-"),
+            ("pmtab-", "pmfig-"),
+            ("pmeq-", "pmtab-"),
+            ("Image", EQUATION_REF),
+            ("Method", EQUATION_REF),
+            ("x+y", EQUATION_REF),
+            ("x+y", ""),
+            (&table, ""),
+            (&figure, FIGURE),
+        ] {
+            assert!(
+                split_source(&text.replace(from, to), &images).is_err(),
+                "{from}"
+            );
+        }
+    }
+
+    #[test]
+    fn cross_reference_keys_and_placement_are_restricted() {
+        let text = with_body(&format!("{EQUATION_REF}\n{EQUATION}"));
+        assert!(split_source(&text, &[]).is_ok());
+        assert!(split_source(&with_body(EQUATION), &[]).is_ok());
+        assert!(split_source(&with_body(EQUATION_REF), &[]).is_err());
+        assert!(split_source(&with_body(&EQUATION.repeat(2)), &[]).is_err());
+        let label = EQUATION.lines().nth(1).unwrap();
+        assert!(split_source(&with_body(label), &[]).is_err());
+        assert!(split_source(&with_body(&format!(r"\({label}x\)")), &[]).is_err());
+        for invalid in [
+            "pmeq-",
+            "pmeq-0123456789abcdef0123456789abcdeF",
+            "pmeq-0123456789abcdef0123456789abcdef0",
+            "pmeq-0123456789abcdef0123456789abcde~",
+            "pmeq-0123456789abcdef0123456789abcde%",
+            "pmeq-0123456789abcdef0123456789abcde ",
+            r"pmeq-0123456789abcdef0123456\input{x}",
+            "../other",
+        ] {
+            let bad = text.replace("pmeq-0123456789abcdef0123456789abcdef", invalid);
+            assert!(split_source(&bad, &[]).is_err(), "{invalid}");
+        }
+        let bib = REFERENCES
+            .replace("Kaiser", EQUATION_REF)
+            .replace("A reference", EQUATION);
+        assert!(split_source(&format!("{PREAMBLE}{bib}"), &[]).is_err());
+    }
+
+    #[test]
+    fn table_layout_and_cell_boundaries_are_fixed() {
+        let table = with_body(TABLE);
+        assert!(split_source(&table, &[]).is_ok());
+        for (from, to) in [
+            ("Method", r"\includegraphics{foo}"),
+            ("Score", r"\input{bad}"),
+            ("/2-2", "/0-2"),
+            ("p{", "l@{"),
+            ("A ", r"\hline "),
+            (r"\&", "&"),
+            ("85", r"\end{tabular}"),
+            ("85", r"\relax"),
+            (r" \\", ""),
+            (r"\end{table}", ""),
+            (r"\hline", ""),
+        ] {
+            assert!(split_source(&table.replace(from, to), &[]).is_err(), "{to}");
+        }
+        let rows = "one & two \\\\\n";
+        assert!(split_source(&table.replace(r"A \& B & 85\% \\", &rows.repeat(17)), &[]).is_ok());
+        assert!(split_source(&table.replace(r"A \& B & 85\% \\", &rows.repeat(18)), &[]).is_err());
+    }
+
+    #[test]
+    #[ignore = "Requires Node, local Tectonic, cached classes and CJK fonts"]
+    fn compile_offline() {
+        for sample in [PLAIN, REFERENCES, &mixed_references()] {
+            let pdf = compile(&format!("{PREAMBLE}{sample}"), &[]).unwrap();
+            assert!(pdf.starts_with(b"%PDF-"));
+        }
+        let extra = format!(
+            r"\(\int_{{0}}^{{1}} x\cdot y\)
+{TABLE}
+{}",
+            FIGURE.replace("1.png", "1.jpg")
+        );
+        let tex = format!("{PREAMBLE}{}", PLAIN.replace(r"\section{Results}", &extra));
+        let jpg = test_raster(8, ImageFormat::Jpeg);
+        assert!(compile(&tex, &[jpg]).unwrap().starts_with(b"%PDF-"));
+        let output = Command::new("node")
+            .args([
+                "--experimental-strip-types",
+                "../tests/render-templates.mjs",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let samples: Vec<(String, String)> = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(samples.len(), TEMPLATES.len());
+        let images = [STANDARD.encode(include_bytes!("../../src/attention-example.png"))];
+        for (id, tex) in samples {
+            assert!(tex.contains(r"\begin{equation}"));
+            assert!(tex.contains(r"\begin{figure}"));
+            assert!(tex.contains(r"\begin{table}"));
+            let pdf = compile(&tex, &images).unwrap_or_else(|err| panic!("{id}: {err}"));
+            assert!(pdf.starts_with(b"%PDF-"));
+            println!("Compiled {id} ({} bytes)", pdf.len());
+        }
+    }
+}

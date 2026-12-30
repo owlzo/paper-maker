@@ -1,0 +1,61 @@
+.sheet:is([data-template="elsevier"], [data-template="lncs"], [data-template="review"]) {
+  max-width: 810px;
+  line-height: 1.7;
+}
+/* Keep the invisible sizing mirror in step with the title field. */
+.sheet:is([data-template="elsevier"], [data-template="lncs"], [data-template="review"]) :is(.byline, .draft-title, .draft-title textarea) {
+  text-align: center;
+}
+.sheet:is([data-template^="elsevier"], [data-template="acm"], [data-template="lncs"], [data-template="review"]) .draft-body {
+  counter-reset: section;
+}
+.sheet:is([data-template^="elsevier"], [data-template="acm"], [data-template="lncs"], [data-template="review"]) .draft-body :deep(.tiptap h2::before) {
+  counter-increment: section;
+  content: counter(section) var(--number-gap, "\2002");
+}
+
+/* IEEE Transactions uses a larger title and a compact, bold abstract. */
+[data-template="ieee-journal"] .draft-title textarea,
+[data-template="ieee-journal"] .draft-title::after {
+  font-size: clamp(25px, 3.3cqw, 35px);
+}
+[data-template="ieee-journal"] .byline { font-size: 1.2em; }
+[data-template="ieee-journal"] .affiliation { font-size: .76em; }
+[data-template="ieee-journal"] .paper-meta { font-weight: 700; }
+
+.sheet[data-template^="elsevier"] { --number-gap: ". "; }
+[data-template^="elsevier"] .draft-title textarea,
+[data-template^="elsevier"] .draft-title::after {
+  font-weight: 500;
+  letter-spacing: normal;
+}
+[data-template^="elsevier"] .paper-meta {
+  padding-block: .85em;
+  border-block: 1px solid #454540;
+}
+[data-template^="elsevier"] .paper-meta .lead strong { font-style: normal; }
+[data-template^="elsevier"] .draft-body :deep(.tiptap h2),
+[data-template^="elsevier"] .bibliography h2 {
+  font-size: 1.1em;
+  font-variant: normal;
+  font-weight: 700;
+  text-align: left;
+}
+[data-template="elsevier-5p"] .paper-meta { display: block; }
+[data-template="elsevier-5p"] .paper-meta > :last-child { margin-top: .5em; }
+[data-template="acm"] .draft-title textarea, [data-template="acm"] .draft-title::after { font-weight: 700; }
+[data-template="acm"] .draft-body :deep(.tiptap h2), [data-template="acm"] .bibliography h2 {
+  text-align:left; font-weight:700; font-variant:normal; text-transform:uppercase; font-size:1.16em;
+}
+[data-template="acm"] .paper-meta .lead strong { font-style:normal; text-transform:uppercase; }
+
+.sheet[data-template="lncs"] { max-width: 760px; line-height: 1.55; }
+[data-template="lncs"] .draft-title textarea,
+[data-template="lncs"] .draft-title::after { font-size: 1.5em; }
+[data-template="lncs"] .paper-meta { margin: 0 6% 1.6em; font-size: .92em; }
+[data-template="lncs"] .paper-meta .lead strong { font-style: normal; }
+[data-template="lncs"] .draft-body :deep(.tiptap p) { margin: 0; }
+[data-template="lncs"] .draft-body :deep(.tiptap p + p) { text-indent: 1.5em; }
+
+.sheet[data-template="review"], [data-template="review"] .bibliography button { line-height: 2; }
+[data-template="review"] .draft-body :deep(.tiptap p) { text-align: left; }

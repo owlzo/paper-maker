@@ -1,0 +1,16 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.ps1 text eol=crlf
+*.yml text eol=lf
+*.ris text eol=crlf
+*.png binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.pdf binary
+*.mp4 binary
+*.zip binary
+
+# Keep attribution, licensing and upstream CSL files verbatim.
+apps/desktop/src/csl/*.csl -whitespace
+apps/desktop/src/csl/citeproc-CPAL.txt -whitespace

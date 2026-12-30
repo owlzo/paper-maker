@@ -1,0 +1,91 @@
+TY  - UNPB
+TI  - Attention Is All You Need
+AU  - Ashish Vaswani
+AU  - Noam Shazeer
+AU  - Niki Parmar
+AU  - Jakob Uszkoreit
+AU  - Llion Jones
+AU  - Aidan N. Gomez
+AU  - Łukasz Kaiser
+AU  - Illia Polosukhin
+PY  - 2017
+PB  - arXiv
+UR  - https://arxiv.org/abs/1706.03762v7
+AN  - arXiv:1706.03762v7
+AB  - Transformer 用自注意力机制建模词语之间的关系。论文介绍多头注意力、位置编码和编码器与解码器的连接方式，并在机器翻译任务上评估效果。
+AB  - arXiv:1706.03762v7
+ER  -
+
+TY  - UNPB
+TI  - BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding
+AU  - Jacob Devlin
+AU  - Ming-Wei Chang
+AU  - Kenton Lee
+AU  - Kristina Toutanova
+PY  - 2018
+PB  - arXiv
+UR  - https://arxiv.org/abs/1810.04805v2
+AN  - arXiv:1810.04805v2
+AB  - BERT 通过遮蔽部分词语，让模型利用左右两侧的上下文学习语言表示。论文展示了如何用同一套预训练参数微调问答和自然语言推断等任务。
+AB  - arXiv:1810.04805v2
+ER  -
+
+TY  - UNPB
+TI  - Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks
+AU  - Patrick Lewis
+AU  - Ethan Perez
+AU  - Aleksandra Piktus
+AU  - Fabio Petroni
+AU  - Vladimir Karpukhin
+AU  - Naman Goyal
+AU  - Heinrich Küttler
+AU  - Mike Lewis
+AU  - Wen-tau Yih
+AU  - Tim Rocktäschel
+AU  - Sebastian Riedel
+AU  - Douwe Kiela
+PY  - 2020
+PB  - arXiv
+UR  - https://arxiv.org/abs/2005.11401v4
+AN  - arXiv:2005.11401v4
+AB  - RAG 先从维基百科的向量索引中检索相关段落，再结合这些证据生成答案。论文比较了整段回答共享证据和逐词切换证据的做法。
+AB  - arXiv:2005.11401v4
+ER  -
+
+TY  - UNPB
+TI  - Deep Residual Learning for Image Recognition
+AU  - Kaiming He
+AU  - Xiangyu Zhang
+AU  - Shaoqing Ren
+AU  - Jian Sun
+PY  - 2015
+PB  - arXiv
+UR  - https://arxiv.org/abs/1512.03385v1
+AN  - arXiv:1512.03385v1
+AB  - ResNet 通过捷径连接让网络学习输入到目标之间的残差。论文用图像分类实验研究网络加深时的优化困难，并展示了残差结构在检测任务上的表现。
+AB  - arXiv:1512.03385v1
+ER  -
+
+TY  - UNPB
+TI  - Denoising Diffusion Probabilistic Models
+AU  - Jonathan Ho
+AU  - Ajay Jain
+AU  - Pieter Abbeel
+PY  - 2020
+PB  - arXiv
+UR  - https://arxiv.org/abs/2006.11239v2
+AN  - arXiv:2006.11239v2
+AB  - DDPM 将图像生成分解为逐步去噪。训练时给图像加入不同强度的噪声，生成时从随机噪声出发逐步恢复图像。文中包含生成样本和插值结果。
+AB  - arXiv:2006.11239v2
+ER  -
+
+TY  - UNPB
+TI  - DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning
+AU  - DeepSeek-AI
+PY  - 2025
+PB  - arXiv
+UR  - https://arxiv.org/abs/2501.12948v2
+AN  - arXiv:2501.12948v2
+AB  - DeepSeek-R1 研究如何用强化学习训练语言模型进行推理。论文讨论了模型在训练中出现的自我检查和策略调整，也介绍了将推理能力蒸馏到较小模型的方法。
+AB  - arXiv:2501.12948v2
+ER  -

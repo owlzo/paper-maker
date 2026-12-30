@@ -1,0 +1,110 @@
+% Compile with IEEEtran.cls, IEEEtran.bst and references.bib.
+% Sample for format testing only. No venue-specific submission settings.
+\renewcommand{\rmdefault}{ptm}
+\RequirePackage[T1]{fontenc}
+\documentclass[conference]{IEEEtran}
+\usepackage{url}
+\title{Tracing Six AI Preprints Across Citation Formats}
+\author{\IEEEauthorblockN{Paper Maker}
+\IEEEauthorblockA{Conference template example}}
+\begin{document}
+\maketitle
+\begin{abstract}
+A citation can change its appearance several times before submission.
+We use six preprints to check which parts of a reference survive a
+change of style or file format. A repeated citation tests the link
+between a page number in the text and a particular version of a PDF.
+A second test follows the records through a BibTeX export and reimport.
+\end{abstract}
+\begin{IEEEkeywords}
+citation styles, reference management, BibTeX, preprints
+\end{IEEEkeywords}
+
+\section{One Library, Two Reading Orders}
+A reader following the development of language models might begin
+with the Transformer architecture~\cite{vaswani2017attention}, move
+to bidirectional pretraining in BERT~\cite{devlin2018bert}, and
+then examine the use of retrieved documents during
+generation~\cite{lewis2020rag}. This sequence places the Transformer
+first in a numbered bibliography.
+
+A second thread connects two approaches to visual computing.
+Residual networks address the training of deep networks, while
+denoising diffusion models learn to generate
+images~\cite{he2015resnet,ho2020ddpm}. The last item, a report on
+reinforcement learning for language model reasoning, carries the
+group author DeepSeek-AI~\cite{deepseek2025r1}. In an alphabetical
+bibliography this last item moves to the front.
+
+\section{A Page Belongs to a Version}
+The diagram of the Transformer on page three of the seventh
+arXiv version~\cite[p.~3]{vaswani2017attention} illustrates the
+difference between a work and a citation. The two mentions of
+the Transformer refer to one work. Only the second mention points
+to a particular page. Changing a citation style must preserve that
+distinction.
+
+Table~\ref{tab:versions} identifies the files behind the citations.
+The year in each record comes from the original preprint listing.
+The version suffix identifies the copy used for reading.
+
+\begin{table}[!b]
+\caption{Preprints in Order of First Mention}
+\label{tab:versions}
+\centering
+\begin{tabular}{lll}
+\hline
+Short name & arXiv identifier & First posted \\
+\hline
+Transformer & 1706.03762v7 & 2017 \\
+BERT & 1810.04805v2 & 2018 \\
+RAG & 2005.11401v4 & 2020 \\
+ResNet & 1512.03385v1 & 2015 \\
+DDPM & 2006.11239v2 & 2020 \\
+DeepSeek-R1 & 2501.12948v2 & 2025 \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Checking the Export}
+\subsection{Citation styles}
+We rendered one Markdown passage twice with Pandoc citeproc,
+using the IEEE and APA 7 styles. Both outputs contain six
+bibliography entries. The first Transformer citation and its
+page-specific counterpart share a single entry in both styles.
+In this separate typesetting example, the conference class
+controls the page layout and the IEEEtran bibliography style
+formats the six records directly from BibTeX.
+
+\subsection{Bibliographic records}
+The initial export exposed a case change in the compound word
+\emph{Retrieval-Augmented}. Protecting the title with braces kept
+the original spelling on reimport. The group author likewise
+needs to remain a single name.
+
+We compared the six exported records with the original library.
+The citation keys, authors, titles, years, version identifiers
+and source URLs survived the round trip. The generic BibTeX
+entry type \texttt{@misc} did not recover the original CSL
+type in this test. Keeping the original records alongside the
+exchange file makes this discrepancy visible.
+
+\section{What to Preserve}
+A change of venue can affect both the reading order of
+the bibliography and the location of a table. It should
+leave the source of each quotation intact. For example,
+an editor can move the paragraph about the model diagram
+ahead of the first mention of the Transformer. In that
+case the page number should travel with the paragraph,
+even if the citation receives a new number.
+
+Separating the work identifier from its printed label
+also helps when a preprint is published. The new record
+can point to the published article while the earlier
+PDF remains available for checking the page cited in
+the draft. A reader can then verify which version the
+author consulted.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

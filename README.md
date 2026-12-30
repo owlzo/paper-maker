@@ -1,0 +1,90 @@
+<p align="center">
+  <img alt="Paper Maker" width="70" src="apps/desktop/public/mark.svg">
+</p>
+
+<h1 align="center">Paper Maker</h1>
+
+<p align="center">在同一个窗口整理文献、阅读 PDF、写论文和管理引用。</p>
+
+<p align="center">
+  <a href="https://wqlttt.github.io/paper-maker/">官网</a> ·
+  <a href="https://wqlttt.github.io/paper-maker/#tour">62 秒实录</a> ·
+  <a href="https://wqlttt.github.io/paper-maker/#writing">试试自动改号</a> ·
+  <a href="https://github.com/wqlttt/paper-maker/releases">下载预览版</a> ·
+  <a href="docs/使用指南.md">使用指南</a>
+</p>
+
+[![CI and release](https://github.com/wqlttt/paper-maker/actions/workflows/ci.yml/badge.svg)](https://github.com/wqlttt/paper-maker/actions/workflows/ci.yml)
+[![Website](https://github.com/wqlttt/paper-maker/actions/workflows/pages.yml/badge.svg)](https://github.com/wqlttt/paper-maker/actions/workflows/pages.yml)
+
+[![Paper Maker 文献库、文件树与附件详情](apps/website/assets/library.webp)](https://wqlttt.github.io/paper-maker/#tour)
+
+## 下载和试用
+
+| 平台 | 系统要求 | 使用方法 |
+| --- | --- | --- |
+| [macOS 预览版](https://github.com/wqlttt/paper-maker/releases/download/v0.1.0/Paper-Maker-0.1.0-macOS-arm64.zip) | Apple 芯片，macOS 15 及以上 | 解压后打开 Paper Maker.app。本地签名，未经 Apple 公证 |
+| [Windows 预览版](https://github.com/wqlttt/paper-maker/releases/download/v0.1.0/Paper-Maker-0.1.0-Windows-x64.zip) | Windows 11 x64，需 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | 解压后运行 Paper Maker.exe。便携版尚未签名 |
+
+可在[版本页](https://github.com/wqlttt/paper-maker/releases)查阅发布说明和 SHA-256 校验值。预览期间请保留原始文献，定期导出重要稿件。
+
+1. 打开「文献库 → 导入 → 导入 AI 示例」，核对六篇论文。可勾选从 arXiv 下载原文，也可离线导入题录。
+2. 打开「论文写作 → 英文排版样稿」，点击正文，选择「公式」「图片」或「表格」。
+3. 在图片上点右键，选择「在上方插入图片」。图号和指向它的正文引用会一起更新。[在线试一次](https://wqlttt.github.io/paper-maker/#writing)
+
+## 写作与阅读
+
+- **文献库**　用文件夹、标签、筛选和回收站整理本地文献。导入时核对相似项，合并重复条目后保留旧稿引用。
+- **连续阅读**　上下滚动跨页，选中内容存为带页码的摘录。可选用自己的 Chat Completions 兼容接口翻译与提问。
+- **稿件**　多标签编辑，图形化输入公式、图片和表格，实时预览并自动更新交叉引用。可导出 Markdown、LaTeX 和 PDF。
+- **样式**　内置 25 种引用样式和 8 种论文版式，支持导入 CSL。可[对照同一份稿件的不同版式](https://wqlttt.github.io/paper-maker/#templates)。正式 PDF 需另装 Tectonic 并准备对应资源。暂不支持直接运行任意会议模板 ZIP。
+- **迁移**　支持 Zotero 本机只读导入与 RDF 交换、RIS、PubMed NBIB、EndNote Tagged、CSL JSON 和 BibTeX 等。[兼容范围和迁移步骤](docs/Zotero-兼容与迁移.md)
+
+文献、笔记和稿件保存在本机。基础功能无需配置 AI。点击提问或翻译时，所选文字或当前页内容才会发送到配置的服务。密钥可仅在本次会话使用，也可交给系统凭据存储。
+
+## 六篇 AI 示例
+
+[下载 RIS](output/compatibility/Zotero/AI论文.ris) · [BibTeX](output/compatibility/Zotero/AI论文.bib) · [CSL JSON](output/compatibility/Zotero/AI论文.json) · [示例清单](output/pdf/AI%20论文/papers.json)
+
+| 主题 | 论文 | arXiv |
+| --- | --- | --- |
+| Transformer | [Attention Is All You Need](https://arxiv.org/abs/1706.03762v7) | [1706.03762v7 · PDF](https://arxiv.org/pdf/1706.03762v7) |
+| BERT | [BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding](https://arxiv.org/abs/1810.04805v2) | [1810.04805v2 · PDF](https://arxiv.org/pdf/1810.04805v2) |
+| RAG | [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks](https://arxiv.org/abs/2005.11401v4) | [2005.11401v4 · PDF](https://arxiv.org/pdf/2005.11401v4) |
+| ResNet | [Deep Residual Learning for Image Recognition](https://arxiv.org/abs/1512.03385v1) | [1512.03385v1 · PDF](https://arxiv.org/pdf/1512.03385v1) |
+| DDPM | [Denoising Diffusion Probabilistic Models](https://arxiv.org/abs/2006.11239v2) | [2006.11239v2 · PDF](https://arxiv.org/pdf/2006.11239v2) |
+| DeepSeek-R1 | [DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948v2) | [2501.12948v2 · PDF](https://arxiv.org/pdf/2501.12948v2) |
+
+论文版权归各自权利人。项目提供题录、中文导读和原文入口。桌面端经确认后直接向 arXiv 请求指定版本，保存到本地。参见 [arXiv 许可说明](https://info.arxiv.org/help/license/index.html)。
+
+## 本地开发
+
+需要 Node.js 24、pnpm 11.5.2 和 Rust stable。macOS 安装 Xcode 命令行工具，Windows 安装 MSVC、Windows SDK 和 WebView2。
+
+```sh
+cd apps/desktop
+pnpm install --frozen-lockfile
+pnpm tauri dev
+```
+
+`pnpm dev` 启动浏览器预览。浏览器使用单独的本地存储。连接本机 Zotero、从 arXiv 下载附件、调用模型和正式 PDF 编译需要桌面版。
+
+```sh
+# 在 apps/desktop 下
+pnpm test
+pnpm build:desktop
+cargo test --locked --manifest-path src-tauri/Cargo.toml -- --include-ignored --skip compile_offline --skip check_public_pdfs
+# 回到仓库根目录，界面测试需要本机 Chrome
+cd ../..
+node scripts/build-site.mjs
+node --test scripts/site.test.mjs
+node scripts/check-ui.mjs --desktop
+```
+
+## 构建与发布
+
+- [CI 和发布](.github/workflows/ci.yml) 在拉取请求和 main 更新时检查类型、测试、官网交互和两端原生代码。推送 main 会额外构建 macOS arm64 和 Windows x64 便携包。
+- 打版本标签前，同步更新 `package.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 和本页下载链接。推送对应的 `vX.Y.Z` 标签后，两端验证全部通过才会发布 GitHub 预览版和 SHA-256 文件。
+- [官网工作流](.github/workflows/pages.yml) 在构建成功后从 main 部署 [GitHub Pages](https://wqlttt.github.io/paper-maker/)。只链接同时具备两个压缩包和校验文件的公开版本。[本地预览说明](apps/website/README.md)
+
+[技术选型与架构](技术选型与架构.md) · [Zotero 源码调研](docs/Zotero-文献管理源码调研.md) · [兼容性验证和截图](output/compatibility/README.md) · [CSL 和 citeproc 署名](apps/desktop/src/csl/credits.txt)

@@ -1,0 +1,154 @@
+citeproc-js implements the Citation Style Language
+© Frank Bennett · https://citationstyles.org/
+
+本地引用处理器
+citeproc 2.4.63（citeproc-js 1.4.63），© 2009–2019 Frank Bennett
+未修改的处理器源码依 CPAL 1.0 使用，许可全文附后。
+https://unpkg.com/citeproc@2.4.63/citeproc_commonjs.js
+https://github.com/Juris-M/citeproc-js
+
+CSL 样式和语言包
+以下文件保留上游原件和完整作者、贡献者、译者信息，遵循 CC BY-SA 3.0。
+https://creativecommons.org/licenses/by-sa/3.0/
+
+样式来自 https://github.com/citation-style-language/styles/tree/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff
+
+AMA Manual of Style 11th edition · 2026-02-06
+Julian Onions，Christian Pietsch，Daniel W. Chan，Patrick O'Brien，Andrew Dunning
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/american-medical-association.csl
+
+APA Style 7th edition · 2026-02-07
+Brenton M. Wiernik，Andrew Dunning，Jay Pfaffman
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/apa.csl
+
+Association for Computing Machinery · 2024-01-24
+Patrick O'Brien，Junliang Hu
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/association-for-computing-machinery.csl
+
+BMJ · 2024-06-06
+Sebastian Karcher，Sean Takats，Michael Berkowitz，Patrick O'Brien
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/bmj.csl
+
+Cell · 2024-03-28
+Adam Mark，Julian Onions，Aurimas Vinckevicius，Patrick O'Brien
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/cell.csl
+
+China National Standard GB/T 7714-2015 (numeric, 中文) · 2024-01-22
+牛耕田，Zeping Lee
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/china-national-standard-gb-t-7714-2015-numeric.csl
+
+China National Standard GB/T 7714-2025 (numeric, 中文) · 2026-05-10
+Zeping Lee
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/china-national-standard-gb-t-7714-2025-numeric.csl
+
+Elsevier (numeric, with titles) · 2019-10-15
+Richard Karnesky，Rintze Zelle
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/elsevier-with-titles.csl
+
+Nature (brackets, no superscript) · 2025-09-10
+Michael Berkowitz
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/nature-brackets.csl
+
+Nature · 2025-09-10
+Michael Berkowitz，Patrick O'Brien
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/nature.csl
+
+Oxford University Press - Science and Medicine Journals (author-date) · 2026-02-05
+Andrew Dunning
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/oxford-journals-scimed-author-date.csl
+
+Public Library of Science · 2019-09-29
+Sebastian Karcher，Patrick O'Brien
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/plos.csl
+
+Proceedings of the National Academy of Sciences of the United States of America · 2024-03-27
+Julian Onions，Rintze Zelle，Bela Hausmann，Patrick O'Brien
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/pnas.csl
+
+Science · 2019-07-02
+Julian Onions，Sebastian Karcher，Greg Barendt
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/science.csl
+
+Springer - SocPsych (author-date) · 2019-09-25
+Charles Parnot
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/springer-socpsych-author-date.csl
+
+The Lancet · 2012-09-27
+Sebastian Karcher
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/the-lancet.csl
+
+The New England Journal of Medicine · 2012-09-27
+Michael Berkowitz，Sean Takats，Sebastian Karcher
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/the-new-england-journal-of-medicine.csl
+
+IEEE Reference Guide version 11.29.2023 · 2024-03-27
+Michael Berkowitz，Julian Onions，Rintze Zelle，Stephen Frank，Sebastian Karcher，Giuseppe Silano，Patrick O'Brien，Brenton M. Wiernik，Oliver Couch，Andrew Dunning，Vincent Schmitt
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/ieee.csl
+
+Artificial Intelligence · 2018-02-16
+沿用 elsevier-with-titles.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/artificial-intelligence.csl
+
+Bioinformatics · 2012-09-27
+沿用 oxford-journals-scimed-author-date.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/bioinformatics.csl
+
+Expert Systems With Applications · 2018-02-16
+沿用 apa.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/expert-systems-with-applications.csl
+
+IEEE Transactions on Neural Networks and Learning Systems · 2014-05-14
+沿用 ieee.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/ieee-transactions-on-neural-networks-and-learning-systems.csl
+
+IEEE Transactions on Pattern Analysis and Machine Intelligence · 2014-05-14
+沿用 ieee.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/ieee-transactions-on-pattern-analysis-and-machine-intelligence.csl
+
+JAMA (The Journal of the American Medical Association) · 2012-09-09
+沿用 american-medical-association.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/jama.csl
+
+Journal of the ACM · 2017-07-05
+沿用 association-for-computing-machinery.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/journal-of-the-acm.csl
+
+Machine Learning · 2014-05-15
+沿用 springer-socpsych-author-date.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/machine-learning.csl
+
+Nature Communications · 2014-06-16
+沿用 nature.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/nature-communications.csl
+
+Neural Networks · 2018-02-16
+沿用 apa.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/neural-networks.csl
+
+Pattern Recognition · 2018-02-16
+沿用 elsevier-with-titles.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/pattern-recognition.csl
+
+PLOS ONE · 2014-06-05
+沿用 plos.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/plos-one.csl
+
+Science Advances · 2017-01-23
+沿用 science.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/science-advances.csl
+
+Scientific Reports · 2014-06-16
+沿用 nature-brackets.csl
+https://github.com/citation-style-language/styles/blob/aacbd108c10dcefc7a0bf8c3280fd26fcb472eff/dependent/scientific-reports.csl
+
+locales-en-US.xml · 2026-01-10
+Andrew Dunning，Sebastian Karcher，Rintze M. Zelle，Denis Meier，Brenton M. Wiernik
+https://github.com/citation-style-language/locales/blob/master/locales-en-US.xml
+
+locales-en-GB.xml · 2026-01-10
+Andrew Dunning，Sebastian Karcher，Rintze M. Zelle
+https://github.com/citation-style-language/locales/blob/master/locales-en-GB.xml
+
+locales-zh-CN.xml · 2025-10-16
+rongls，sati-bodhi，Heromyth，Zeping Lee，韩小土，韩敏义
+https://github.com/citation-style-language/locales/blob/master/locales-zh-CN.xml

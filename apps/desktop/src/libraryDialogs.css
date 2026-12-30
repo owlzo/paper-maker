@@ -1,0 +1,27 @@
+dialog.lib-dialog{color:#f3f5f3;border:1px solid #484c4d;border-radius:13px;padding:0;background:#202224;width:min(560px,91vw);box-shadow:0 28px 100px #0009;max-height:91vh;font-size:14px;overflow:hidden}
+dialog.lib-dialog[open]{display:flex;flex-direction:column}
+.lib-dialog::backdrop{background:#070809aa}
+.lib-dialog>header,.lib-dialog>footer{display:flex;align-items:center;gap:11px;flex:none;padding:17px 23px}
+.lib-dialog>header{border-bottom:1px solid #393c3d}
+.lib-dialog>header h2{font-size:18px;font-weight:580;margin:0 auto 0 0}
+.lib-dialog>header .ico{margin-right:-7px;color:var(--dim)}
+.lib-dialog>footer{border-top:1px solid #393c3d;justify-content:flex-end;background:#1e2022}
+.lib-dialog>footer small{margin-right:auto;color:var(--dim);font-size:13px;line-height:1.5}
+.lib-dialog .dialog-body{padding:20px 23px;overflow:auto;min-height:0;scrollbar-width:thin}
+.lib-dialog .error{margin:0;padding:5px 23px 10px}
+.lib-dialog .hint{margin:8px 0 0;font-size:13px}
+.lib-dialog .field{font-size:14px;padding:7px 10px}
+.lib-dialog select.field,.lib-dialog .incoming select{
+  appearance:none;min-height:34px;cursor:pointer;padding-right:29px;
+  background-image:linear-gradient(45deg,transparent 48%,#b9c0c4 50%,#b9c0c4 68%,transparent 70%),linear-gradient(135deg,transparent 48%,#b9c0c4 50%,#b9c0c4 68%,transparent 70%);
+  background-position:calc(100% - 14px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat;
+}
+.lib-dialog .formrow{min-width:0}
+.lib-dialog .formrow:last-child{margin-bottom:0}
+.lib-dialog .checks{display:flex;gap:7px;flex-wrap:wrap}
+.lib-dialog .checks label{border-radius:5px;border:1px solid #45484b;display:flex;align-items:center;padding:6px 9px;gap:7px;cursor:pointer;font-size:13px;max-width:100%;overflow-wrap:anywhere}
+.lib-dialog .checks label:has(:checked){border-color:#81934e;background:#333923;color:#d0ee80}
+.lib-dialog input[type=checkbox],.catalog input[type=checkbox]{width:15px;height:15px;cursor:pointer;margin:0;vertical-align:middle;flex:none;accent-color:var(--lime)}
+.lib-dialog .quiet{color:var(--dim);padding:6px 9px;font-size:13px}
+.lib-dialog .quiet:hover{color:white}
+.lib-dialog .primary svg,.lib-dialog .outlined svg{width:16px;height:16px}

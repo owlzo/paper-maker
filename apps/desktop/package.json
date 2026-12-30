@@ -1,0 +1,42 @@
+{
+  "name": "paper-maker",
+  "private": true,
+  "packageManager": "pnpm@11.5.2",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 1420 --strictPort",
+    "check": "vue-tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "build": "pnpm check && vite build",
+    "build:desktop": "pnpm check && vite build --mode desktop --outDir dist-desktop",
+    "package:mac": "bash ../../scripts/package-macos.sh",
+    "package:win": "pwsh -NoProfile -File ../../scripts/package-windows.ps1",
+    "preview": "vite preview",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@citation-js/core": "0.9.0",
+    "@citation-js/plugin-bibtex": "0.9.1",
+    "@tauri-apps/api": "^2.11.1",
+    "@tiptap/pm": "^3.17.0",
+    "@tiptap/starter-kit": "^3.17.0",
+    "@tiptap/vue-3": "^3.17.0",
+    "citeproc": "2.4.63",
+    "fflate": "0.8.2",
+    "idb": "^8.0.3",
+    "lucide-vue-next": "^0.562.0",
+    "pdfjs-dist": "6.5.438",
+    "pinia": "^3.0.4",
+    "vue": "^3.5.35"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^22.19.0",
+    "@vitejs/plugin-vue": "^6.0.1",
+    "playwright-core": "1.65.1",
+    "typescript": "6.0.3",
+    "vite": "^8.3.8",
+    "vue-tsc": "^3.3.5"
+  }
+}

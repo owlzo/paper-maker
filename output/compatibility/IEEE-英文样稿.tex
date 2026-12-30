@@ -1,0 +1,127 @@
+\renewcommand{\rmdefault}{ptm}
+\RequirePackage[T1]{fontenc}
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{url}
+\begin{filecontents*}{references.bib}
+@misc{pm1,
+  title = {{Attention Is All You Need}},
+  author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki and Uszkoreit, Jakob and Jones, Llion and Gomez, Aidan N. and Kaiser, {\L}ukasz and Polosukhin, Illia},
+  year = {2017},
+  howpublished = {arXiv},
+  url = {https://arxiv.org/abs/1706.03762v7}
+}
+@misc{pm2,
+  title = {{BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding}},
+  author = {Devlin, Jacob and Chang, Ming-Wei and Lee, Kenton and Toutanova, Kristina},
+  year = {2018},
+  howpublished = {arXiv},
+  url = {https://arxiv.org/abs/1810.04805v2}
+}
+@misc{pm3,
+  title = {{Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks}},
+  author = {Lewis, Patrick and Perez, Ethan and Piktus, Aleksandra and Petroni, Fabio and Karpukhin, Vladimir and Goyal, Naman and K{\"u}ttler, Heinrich and Lewis, Mike and Yih, Wen-tau and Rockt{\"a}schel, Tim and Riedel, Sebastian and Kiela, Douwe},
+  year = {2020},
+  howpublished = {arXiv},
+  url = {https://arxiv.org/abs/2005.11401v4}
+}
+@misc{pm4,
+  title = {{Deep Residual Learning for Image Recognition}},
+  author = {He, Kaiming and Zhang, Xiangyu and Ren, Shaoqing and Sun, Jian},
+  year = {2015},
+  howpublished = {arXiv},
+  url = {https://arxiv.org/abs/1512.03385v1}
+}
+@misc{pm5,
+  title = {{Denoising Diffusion Probabilistic Models}},
+  author = {Ho, Jonathan and Jain, Ajay and Abbeel, Pieter},
+  year = {2020},
+  howpublished = {arXiv},
+  url = {https://arxiv.org/abs/2006.11239v2}
+}
+@misc{pm6,
+  title = {{DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning}},
+  author = {{DeepSeek-AI}},
+  year = {2025},
+  howpublished = {arXiv},
+  url = {https://arxiv.org/abs/2501.12948v2}
+}
+\end{filecontents*}
+\title{How Neural Models Use Context and Evidence}
+\author{\IEEEauthorblockN{Paper Maker}\IEEEauthorblockA{Machine Learning Reading Group}}
+\begin{document}
+\maketitle
+\begin{abstract}
+A model can draw on neighboring words, retrieved passages, or feedback from a verifier. These sources of information enter the learning process at different stages. We examine six studies in language and vision and ask what evidence each experiment provides about the way a model uses its inputs.
+\end{abstract}
+\begin{IEEEkeywords}
+self-attention, retrieval, residual learning, diffusion models, reinforcement learning
+\end{IEEEkeywords}
+\section{Context in Language Models}
+
+The word ``bank'' can refer to a financial institution or the edge of a river. In the sentence ``She walked down to the bank to watch the boats,'' the final noun helps resolve an ambiguity several words earlier. How does a model make that information available at the position of the ambiguous word?
+
+In the Transformer \cite{pm1}, self-attention lets each position in the encoder combine information from other positions in the sequence. The weight assigned to a position depends on the query and key vectors for that particular input. An encoder can therefore build different representations of the same word in different sentences.
+
+Scaled dot-product attention combines a query matrix Q, a key matrix K, and a value matrix V. In Eq.~(\ref{pmeq-00000000000000000000000000000001}), dividing the scores by the square root of the key dimension limits their magnitude before normalization.
+
+\begin{equation}
+\label{pmeq-00000000000000000000000000000001}
+A(Q,K,V)=\mathrm{softmax}\left(\frac{Q{K}^{T}}{\sqrt{{d}_{k}}}\right)V
+\end{equation}
+
+To illustrate the normalization step, we assign four words scores of 2, 1, 0, and -1. Fig.~\ref{pmfig-00000000000000000000000000000002} shows the resulting weights. These illustrative scores were chosen by hand.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{pm-image-1.png}
+\caption{Attention weights for four illustrative scores.}
+\label{pmfig-00000000000000000000000000000002}
+\end{figure}
+
+BERT \cite{pm2} uses a masked language modeling objective to train a bidirectional encoder. A useful reading exercise is to mask the word ``bank'' and then remove the phrase about boats. Comparing the resulting predictions helps isolate the contribution of the right context. A change in the prediction would still leave open which internal features carried the relevant information.
+
+Some questions require information beyond the input sentence. A reader might ask how many examples a study used for training. The answer may appear only in a table in the appendix. Retrieval-augmented generation \cite{pm3} gives the generator access to passages from an external collection.
+
+This design suggests a simple diagnostic. First check whether any retrieved passage contains the correct count. Then check whether the answer attributes that count to the right split. A passage that reports both training and validation sizes can expose an error even when retrieval succeeds.
+
+\section{Learning from Images}
+
+Residual networks \cite{pm4} provide a second example of how architecture affects the flow of information. A residual block adds a learned correction to the signal carried by a shortcut. When the dimensions match, the shortcut can carry the input directly to the next block. The original experiments compare training errors across networks of different depths.
+
+Denoising diffusion probabilistic models \cite{pm5} use a sequence of noisy images to define a generative task. The forward process gradually obscures the image with noise. During training, a model sees a corrupted image and a time step and learns to estimate the noise. At sampling time, repeated reverse steps turn an initial draw of noise into an image.
+
+Consider a photograph of a bird on a branch. A classifier can earn credit for identifying the species while ignoring much of the background. A generative model must also account for variation in the pose, the lighting, and the surrounding scene. A single convincing sample tells us little about how often the model reproduces the same pose.
+
+The choice of evaluation follows from this difference. Classification experiments can count incorrect labels on a held-out set. A study of image generation also needs to examine variation across samples. Keeping the sampling procedure fixed makes comparisons across model checkpoints easier to interpret.
+
+\section{Feedback for Reasoning}
+
+DeepSeek-R1 \cite{pm6} examines how reinforcement learning can shape reasoning behavior. For a problem with a verifiable numerical answer, a program can supply a reward by checking the final result. That reward alone provides limited evidence about the validity of each intermediate step.
+
+Suppose two systems solve the same set of arithmetic problems. One generates a single response per question. The other generates several responses and selects the most frequent answer. A comparison of their final scores should report the number of attempts and the budget available to each system. Otherwise the effect of extra sampling is difficult to separate from the effect of training.
+
+\section{Tracing Claims to Evidence}
+
+We compare the inputs and evaluation criteria for three tasks in Table~\ref{pmtab-00000000000000000000000000000003}. The distinction becomes useful when a diagram and an experiment appear to support the same claim.
+
+\begin{table}[htbp]
+\centering
+\caption{Evidence available for each task.}
+\label{pmtab-00000000000000000000000000000003}
+\small
+\begin{tabular}{p{\dimexpr\linewidth/3-2\tabcolsep\relax}p{\dimexpr\linewidth/3-2\tabcolsep\relax}p{\dimexpr\linewidth/3-2\tabcolsep\relax}}
+\hline
+\textbf{Task} & \textbf{Input} & \textbf{Evaluation} \\
+\hline
+Retrieval & Query & Passage recall \\
+Classification & Image & Label accuracy \\
+Reasoning & Problem & Answer check \\
+\hline
+\end{tabular}
+\end{table}
+
+For example, the Transformer architecture diagram \cite{pm1} shows a path by which information can travel between positions. To assess how a particular architectural choice affects translation quality, we turn to the ablation results and check which settings changed between runs. Reading the two together connects a proposed mechanism to a testable prediction.
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

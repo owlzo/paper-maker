@@ -1,0 +1,66 @@
+node_modules/
+dist/
+target/
+.pnpm-store/
+.DS_Store
+*.local
+*.log
+.env
+.env.*
+apps/desktop/src-tauri/gen/
+apps/desktop/public/pdfjs/
+demo/*.app/
+demo/*.zip
+dist-desktop/
+
+# Local bundles, signing material and library databases
+/demo/
+*.sqlite*
+*.db
+*.db-*
+*.key
+*.pem
+*.p12
+*.pfx
+*.mobileprovision
+*.cer
+*.crt
+*.keystore
+*.app/
+*.dmg
+*.exe
+*.msi
+*.zip
+*.tar.gz
+.vscode/
+.idea/
+.codex/
+.agents/
+*.tsbuildinfo
+
+# Only publish the reviewed AI bibliography and documentation fixtures.
+/output/*
+!/output/pdf/
+!/output/compatibility/
+/output/pdf/*
+!/output/pdf/AI 论文/
+/output/pdf/AI 论文/*
+!/output/pdf/AI 论文/papers.json
+!/output/pdf/AI 论文/AI 论文.ris
+/output/compatibility/*
+!/output/compatibility/*.md
+!/output/compatibility/*.tex
+!/output/compatibility/*.png
+!/output/compatibility/IEEE-英文样稿.pdf
+!/output/compatibility/IEEE-插图后.pdf
+!/output/compatibility/ieee-conference.pdf
+!/output/compatibility/排版样稿.zip
+!/output/compatibility/引用样式对照.html
+!/output/compatibility/references.json
+!/output/compatibility/references.bib
+!/output/compatibility/字体校验/
+!/output/compatibility/Zotero/
+/output/compatibility/Zotero/*
+!/output/compatibility/Zotero/AI论文.json
+!/output/compatibility/Zotero/AI论文.bib
+!/output/compatibility/Zotero/AI论文.ris

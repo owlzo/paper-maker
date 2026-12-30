@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>引用样式对照 · Paper Maker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#151719;color:#f4f5f5;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(900px,94%);margin:0 auto;padding:32px 0}
+header,nav,footer,.sources{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px;font-weight:640;letter-spacing:.1px}
+svg{color:#c2ee32}
+.meta,footer{font-size:13px;color:#b5b9ba}
+h1{font-size:clamp(22px,3vw,28px);line-height:1.35;margin:0;font-weight:620}
+nav{margin:26px 0 18px}
+.switch{background:#26292c;border:1px solid #414447;border-radius:10px;padding:4px;display:flex}
+input{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+label{font-size:14px;padding:7px 15px;cursor:pointer;border-radius:7px;color:#d4d6d7}
+label:hover{background:#393c3e}
+#n:checked ~ nav [for=n],#a:checked ~ nav [for=a]{background:#c2ee32;color:#182104;font-weight:600}
+#n:focus-visible ~ nav [for=n],#a:focus-visible ~ nav [for=a]{outline:2px solid white;outline-offset:3px}
+article{display:none;background:#fffefa;color:#212422;box-shadow:0 8px 35px #0002;border-radius:5px;padding:clamp(22px,5.2vw,62px) clamp(22px,6vw,74px)}
+#n:checked ~ #ieee,#a:checked ~ #apa{display:block}
+.desc{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;color:#686d63;font-size:13px;border-bottom:1px solid #dddfd8;padding-bottom:13px;margin-bottom:24px}
+.desc b{color:#282d23;font-size:15px;font-weight:610}
+article p{font:17px/1.95 Georgia,"Times New Roman","Songti SC",SimSun,serif;margin:0 0 15px}
+.citation{background:#edf7cc;color:#2e470d;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:1px 3px;border-radius:3px}
+h2{font-size:18px;margin:28px 0 15px}
+.references{font:16px/1.46 "Times New Roman",Times,serif;overflow-wrap:anywhere}
+.csl-entry{margin:0 0 12px}
+.csl-entry:last-child{margin-bottom:0}
+#ieee .csl-entry{display:grid;grid-template-columns:2em 1fr}
+#apa .csl-entry{padding-left:2em;text-indent:-2em}
+a{color:inherit;text-underline-offset:3px;text-decoration-color:#858e95}
+article a{color:#395f70;text-decoration:none}
+a:hover{text-decoration:underline}
+footer{align-items:flex-start;padding:18px 2px 0}
+footer p{margin:0;max-width:540px}
+.sources{gap:16px}
+@media(max-width:600px){main{padding:18px 0}nav{margin:18px 0 14px}.switch{width:100%}label{flex:1;text-align:center;padding:8px 1px}article p{font-size:16px}.references{font-size:15px}.meta{font-size:12px}}
+@media print{body{background:white}main{width:auto;padding:0}header,nav,footer{display:none}article{box-shadow:none;padding:0}.citation{background:none;color:inherit}.csl-entry{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg width="22" height="24" viewBox="0 0 22 24" fill="none" aria-hidden="true"><path d="M6 2h10l4 4v13H6zM2 6v16h14M10 9h6m-6 4h6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>Paper Maker</div><span class="meta">AI 论文　/　6 篇预印本</span></header>
+<input type="radio" name="style" id="n" checked aria-controls="ieee">
+<input type="radio" name="style" id="a" aria-controls="apa">
+<nav aria-label="切换引用样式"><h1>引用样式对照</h1>
+<div class="switch"><label for="n">IEEE · 数字制</label><label for="a">APA 7 · 作者年份制</label></div></nav>
+<article id="ieee" aria-label="IEEE"><div class="desc"><b>IEEE</b><span>按首次引用顺序排列，重复引用沿用原编号</span></div>
+<p>The Transformer uses attention to model relationships within a sequence <span class="citation" data-cites="vaswani2017attention">[1]</span>. BERT learns contextual representations from words on both sides of a masked token <span class="citation" data-cites="devlin2018bert">[2]</span>. Retrieval-augmented generation gives a language model access to passages from an external collection <span class="citation" data-cites="lewis2020rag">[3]</span>.</p>
+<p>In computer vision, residual connections help train deep classifiers, while diffusion models learn to generate images by reversing a gradual noising process <span class="citation" data-cites="he2015resnet ho2020ddpm">[4], [5]</span>. DeepSeek-R1 explores the role of reinforcement learning in mathematical reasoning <span class="citation" data-cites="deepseek2025r1">[6]</span>.</p>
+<p>The original Transformer diagram shows how the decoder attends to the output of the encoder <span class="citation" data-cites="vaswani2017attention">[1, p. 3]</span>.</p>
+<h2 class="unnumbered" id="ieee-references">References</h2>
+<div id="ieee-refs" class="references csl-bib-body" data-entry-spacing="0" role="list">
+<div id="ieee-ref-vaswani2017attention" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[1] </div><div class="csl-right-inline">A. Vaswani <em>et al.</em>, <span>“Attention Is All You Need,”</span> 2017, <em>arXiv</em>: 1706.03762v7. Available: <a href="https://arxiv.org/abs/1706.03762v7">https://arxiv.org/abs/1706.03762v7</a></div>
+</div>
+<div id="ieee-ref-devlin2018bert" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[2] </div><div class="csl-right-inline">J. Devlin, M.-W. Chang, K. Lee, and K. Toutanova, <span>“BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding,”</span> 2018, <em>arXiv</em>: 1810.04805v2. Available: <a href="https://arxiv.org/abs/1810.04805v2">https://arxiv.org/abs/1810.04805v2</a></div>
+</div>
+<div id="ieee-ref-lewis2020rag" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[3] </div><div class="csl-right-inline">P. Lewis <em>et al.</em>, <span>“Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,”</span> 2020, <em>arXiv</em>: 2005.11401v4. Available: <a href="https://arxiv.org/abs/2005.11401v4">https://arxiv.org/abs/2005.11401v4</a></div>
+</div>
+<div id="ieee-ref-he2015resnet" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[4] </div><div class="csl-right-inline">K. He, X. Zhang, S. Ren, and J. Sun, <span>“Deep Residual Learning for Image Recognition,”</span> 2015, <em>arXiv</em>: 1512.03385v1. Available: <a href="https://arxiv.org/abs/1512.03385v1">https://arxiv.org/abs/1512.03385v1</a></div>
+</div>
+<div id="ieee-ref-ho2020ddpm" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[5] </div><div class="csl-right-inline">J. Ho, A. Jain, and P. Abbeel, <span>“Denoising Diffusion Probabilistic Models,”</span> 2020, <em>arXiv</em>: 2006.11239v2. Available: <a href="https://arxiv.org/abs/2006.11239v2">https://arxiv.org/abs/2006.11239v2</a></div>
+</div>
+<div id="ieee-ref-deepseek2025r1" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[6] </div><div class="csl-right-inline">DeepSeek-AI, <span>“DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning,”</span> 2025, <em>arXiv</em>: 2501.12948v2. Available: <a href="https://arxiv.org/abs/2501.12948v2">https://arxiv.org/abs/2501.12948v2</a></div>
+</div>
+</div>
+</article>
+<article id="apa" aria-label="APA 第 7 版"><div class="desc"><b>APA 第 7 版</b><span>按作者字母顺序排列，重复引用保留作者与年份</span></div>
+<p>The Transformer uses attention to model relationships within a sequence <span class="citation" data-cites="vaswani2017attention">(Vaswani et al., 2017)</span>. BERT learns contextual representations from words on both sides of a masked token <span class="citation" data-cites="devlin2018bert">(Devlin et al., 2018)</span>. Retrieval-augmented generation gives a language model access to passages from an external collection <span class="citation" data-cites="lewis2020rag">(Lewis et al., 2020)</span>.</p>
+<p>In computer vision, residual connections help train deep classifiers, while diffusion models learn to generate images by reversing a gradual noising process <span class="citation" data-cites="he2015resnet ho2020ddpm">(He et al., 2015; Ho et al., 2020)</span>. DeepSeek-R1 explores the role of reinforcement learning in mathematical reasoning <span class="citation" data-cites="deepseek2025r1">(DeepSeek-AI, 2025)</span>.</p>
+<p>The original Transformer diagram shows how the decoder attends to the output of the encoder <span class="citation" data-cites="vaswani2017attention">(Vaswani et al., 2017, p. 3)</span>.</p>
+<h2 class="unnumbered" id="apa-references">References</h2>
+<div id="apa-refs" class="references csl-bib-body hanging-indent" data-entry-spacing="0" data-line-spacing="2" role="list">
+<div id="apa-ref-deepseek2025r1" class="csl-entry" role="listitem">
+DeepSeek-AI. (2025). <em>DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</em> (2501.12948v2). arXiv. <a href="https://arxiv.org/abs/2501.12948v2">https://arxiv.org/abs/2501.12948v2</a>
+</div>
+<div id="apa-ref-devlin2018bert" class="csl-entry" role="listitem">
+Devlin, J., Chang, M.-W., Lee, K., &amp; Toutanova, K. (2018). <em>BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding</em> (1810.04805v2). arXiv. <a href="https://arxiv.org/abs/1810.04805v2">https://arxiv.org/abs/1810.04805v2</a>
+</div>
+<div id="apa-ref-he2015resnet" class="csl-entry" role="listitem">
+He, K., Zhang, X., Ren, S., &amp; Sun, J. (2015). <em>Deep Residual Learning for Image Recognition</em> (1512.03385v1). arXiv. <a href="https://arxiv.org/abs/1512.03385v1">https://arxiv.org/abs/1512.03385v1</a>
+</div>
+<div id="apa-ref-ho2020ddpm" class="csl-entry" role="listitem">
+Ho, J., Jain, A., &amp; Abbeel, P. (2020). <em>Denoising Diffusion Probabilistic Models</em> (2006.11239v2). arXiv. <a href="https://arxiv.org/abs/2006.11239v2">https://arxiv.org/abs/2006.11239v2</a>
+</div>
+<div id="apa-ref-lewis2020rag" class="csl-entry" role="listitem">
+Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Küttler, H., Lewis, M., Yih, W., Rocktäschel, T., Riedel, S., &amp; Kiela, D. (2020). <em>Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</em> (2005.11401v4). arXiv. <a href="https://arxiv.org/abs/2005.11401v4">https://arxiv.org/abs/2005.11401v4</a>
+</div>
+<div id="apa-ref-vaswani2017attention" class="csl-entry" role="listitem">
+Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., Kaiser, Ł., &amp; Polosukhin, I. (2017). <em>Attention Is All You Need</em> (1706.03762v7). arXiv. <a href="https://arxiv.org/abs/1706.03762v7">https://arxiv.org/abs/1706.03762v7</a>
+</div>
+</div>
+</article>
+<footer>
+<p>同一份正文和题录，分别由 Pandoc citeproc 按 <a href="https://github.com/citation-style-language/styles/blob/master/ieee.csl">IEEE</a> 和 <a href="https://github.com/citation-style-language/styles/blob/master/apa.csl">APA 7</a> 生成。<br>此处仅对照引文与书目，页面未套用会议或期刊模板。</p>
+<div class="sources"><a href="citations.md" download>正文</a><a href="references.json" download>CSL-JSON</a><a href="references.bib" download>BibTeX</a></div>
+</footer>
+</main></body></html>

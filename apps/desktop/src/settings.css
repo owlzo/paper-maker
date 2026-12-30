@@ -1,0 +1,198 @@
+.pm-settings {
+  --line: #383c3e;
+  --muted: #a8afb2;
+  --pad: 32px;
+  padding: 0;
+  margin: auto;
+  width: min(800px, calc(100vw - 42px));
+  height: min(590px, calc(100dvh - 38px));
+  max-width: none;
+  max-height: none;
+  border: 1px solid #474b4d;
+  border-radius: 14px;
+  background: #1d2022;
+  color: #f1f3f3;
+  box-shadow: 0 24px 96px #0008, 0 4px 16px #0004;
+  font-size: 14px;
+  overflow: hidden;
+}
+.pm-settings::backdrop { background: #06070999 }
+.pm-settings form { display: grid; grid-template-columns: 194px minmax(0,1fr); height: 100%; margin: 0 }
+.pm-settings aside {
+  background: #161819;
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+}
+.pm-settings :is(h2, h3, h4, p, figure) { margin: 0 }
+.pm-settings :is(h2, h3) { font-size: 19px; font-weight: 600; line-height: 1.4 }
+.pm-settings h2, .pm-settings header { display: flex; align-items: center; gap: 10px; padding-top: 25px }
+.pm-settings h2 { padding-left: 13px; margin-bottom: 24px; min-height: 57px }
+.pm-settings h2 svg { width: 21px; height: 21px; color: #e4e7e8 }
+.pm-settings nav { overflow: auto; scrollbar-width: thin }
+.pm-settings nav button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  height: 40px;
+  gap: 11px;
+  padding: 0 13px;
+  border-radius: 7px;
+  color: #c3c8ca;
+  margin-bottom: 4px;
+  text-align: left;
+  font-weight: 460;
+}
+.pm-settings nav button:nth-child(3), .pm-settings nav button:nth-child(6) { margin-top: 19px; position: relative }
+.pm-settings nav button:nth-child(3)::before, .pm-settings nav button:nth-child(6)::before {
+  content: ""; height: 1px; position: absolute; left: 11px; right: 11px; top: -10px; background: #303335;
+}
+.pm-settings nav button:hover { background: var(--hover) }
+.pm-settings nav button[aria-selected=true] { color: var(--lime); background: #c2ee3215; font-weight: 540 }
+.pm-settings nav svg { width: 17px; height: 17px }
+.pm-settings .shortcut-hint { display: flex; align-items: center; gap: 4px; color: #959da1; margin-top: auto; padding: 12px 12px 22px; font-size: 12px }
+.pm-settings kbd { font: inherit; line-height: 15px; min-width: 21px; padding: 2px 5px; background: #232627; border: 1px solid #3b3e40; border-radius: 4px; text-align: center }
+.pm-settings kbd:first-child { margin-left: auto }
+.settings-main { min-width: 0; min-height: 0; display: flex; flex-direction: column }
+.pm-settings header { flex: none; margin: 0 calc(var(--pad) - 9px) 0 var(--pad); padding-bottom: 5px }
+.pm-settings header button { margin-left: auto; color: #c0c4c6 }
+.pm-settings .state { display: inline-flex; align-items: center; gap: 5px; color: #b5bbbe; font-size: 12px }
+.pm-settings .state::before { content: ""; height: 6px; width: 6px; border-radius: 50%; background: #82898b }
+.pm-settings .state.ok { color: var(--lime) }
+.pm-settings .state.ok::before { background: currentColor }
+.settings-panel { flex: 1; min-height: 0; padding: 0 var(--pad) 20px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #515557 transparent }
+.pm-settings p, .pm-settings small, .pm-settings .remember span { color: var(--muted); font-size: 12px; line-height: 1.6; font-weight: 400 }
+.pm-settings p { margin-top: 6px }
+.pm-settings p.description { font-size: 13px; margin: 1px 0 22px; color: #b1b7b9 }
+.pm-settings code { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 12px; color: #c9cfd1 }
+.pm-settings label, .pm-settings legend { color: #edf0f0; font-weight: 500; line-height: 20px }
+.pm-settings .model-field + .model-field { margin-top: 17px }
+.pm-settings .model-field input:not([type=checkbox]), .pm-settings select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 400;
+  color: #edf0f0;
+  border-radius: 6px;
+  background: #151819;
+  border: 1px solid #44494b;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pm-settings .model-field :is(label + input, .secret-input) { margin-top: 7px }
+.pm-settings .model-field input:not([type=checkbox]):enabled:hover,.pm-settings select:enabled:hover { border-color: #606769 }
+.pm-settings .model-field input:not([type=checkbox]):focus, .pm-settings .setting-select select:focus-visible { border-color: #b2d54b; box-shadow: 0 0 0 2px #c2ee3215 }
+.pm-settings input::placeholder { color: #8c9396; opacity: 1 }
+.pm-settings :is(input,select):disabled { opacity: .58 }
+.pm-settings .key-label { display: flex; align-items: center; justify-content: space-between }
+.pm-settings .secret-input { position: relative }
+.pm-settings #pm-key { padding-right: 43px }
+.pm-settings .secret-input button { position: absolute; right: 4px; top: 3px; color: var(--muted) }
+.pm-settings .secret-input svg { width: 17px; height: 17px }
+.pm-settings .remember, .pm-settings .credential { display: flex; align-items: center; gap: 7px; margin: 10px 0 0; font-size: 13px; line-height: 20px; font-weight: 400; color: #c5cacc }
+.pm-settings .credential svg { width: 16px; height: 16px }
+.pm-settings .remember input { width: 15px; height: 15px; margin: 0; accent-color: var(--lime) }
+.pm-settings .remember span::before { content: "·"; margin-right: 7px }
+.pm-settings .test-row { display: flex; align-items: center; gap: 14px; padding: 18px 0 0; border-top: 1px solid var(--line); margin-top: 21px }
+.pm-settings .test-row p { margin: 0 }
+.pm-settings .outlined { border-color: #505658; font-size: 13px }
+.pm-settings .outlined svg { width: 16px; height: 16px }
+.pm-settings .spin { animation: pm-settings-spin .9s linear infinite }
+@keyframes pm-settings-spin { to { transform: rotate(360deg) } }
+.pm-settings .option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 0;
+  min-height: 74px;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.pm-settings .option-row small { display: block; margin-top: 5px }
+.pm-settings .setting-select { position: relative; width: 160px; min-width: 0; display: block }
+.pm-settings .setting-select select { height: 35px; appearance: none; -webkit-appearance: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 32px; font-size: 13px }
+.pm-settings .setting-select svg { position: absolute; top: 50%; right: 11px; pointer-events: none; width: 15px; height: 15px; transform: translateY(-50%); color: var(--muted) }
+.pm-settings h4 { margin: 21px 0 13px; font-size: 14px; font-weight: 600 }
+.pm-settings input[role=switch] {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  display: block;
+  width: 36px;
+  height: 21px;
+  border-radius: 14px;
+  border: none;
+  margin: 0;
+  background: #505559;
+  flex: none;
+  padding: 3px;
+}
+.pm-settings input[role=switch]::before { display: block; content: ""; width: 15px; height: 15px; border-radius: 50%; background: #f0f3f4 }
+.pm-settings input[role=switch]:checked { background: var(--lime) }
+.pm-settings input[role=switch]:checked::before { transform: translateX(15px); background: #1d2510 }
+.pm-settings input[role=switch]:disabled { cursor: default; opacity: .38 }
+.pm-settings input[role=switch]:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px }
+.pm-settings .fit-options { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; border: 0; padding: 0; margin: 8px 0 25px; min-width: 0 }
+.pm-settings .fit-options legend { margin-bottom: 10px; padding: 0 }
+.pm-settings .fit-options label { position: relative; cursor: pointer; padding: 13px; border: 1px solid #41474a; border-radius: 8px; background: #181b1c; text-align: center; font-size: 13px }
+.pm-settings .fit-options label:has(:checked) { border-color: #9aba36; background: #c2ee320b; color: var(--lime) }
+.pm-settings .fit-options label:has(:focus-visible) { outline: 2px solid var(--lime); outline-offset: 2px }
+.pm-settings .fit-options input { position: absolute; opacity: 0; width: 1px; height: 1px }
+.pm-settings .fit-check { position: absolute; top: 10px; right: 10px; width: 15px; height: 15px }
+.pm-settings .fit-demo { display: grid; place-items: center; position: relative; margin: 4px auto 10px; width: 92px; height: 60px; border-radius: 5px; background: #303436; overflow: hidden }
+.pm-settings .fit-demo i { width: 75px; height: 75px; margin-top: 8px; background: #dae0e2; border-radius: 2px }
+.pm-settings .fit-demo.full i { width: 37px; height: 50px; margin: 0 }
+.pm-settings .fit-demo svg { position: absolute; top: 22px; color: #454b4e; width: 21px; height: 21px }
+.pm-settings .fit-demo.full svg { top: 21px; width: 18px; height: 18px }
+.pm-settings .writing-defaults { display: grid; grid-template-columns: minmax(0,1fr) 130px; gap: 24px; margin-bottom: 18px }
+.pm-settings .writing-defaults label { display: block; margin-bottom: 14px }
+.pm-settings .writing-defaults label:last-child { margin: 0 }
+.pm-settings .writing-defaults .setting-select { margin-top: 7px; width: 100% }
+.pm-settings .writing-defaults figure { display: grid; justify-items: center; align-content: center; background: #161819; border: 1px solid var(--line); border-radius: 6px; gap: 5px }
+.pm-settings .writing-defaults figcaption { color: var(--muted); font-size: 12px }
+.pm-settings .writing-defaults img { width: 74px; height: 102px; object-fit: contain }
+.pm-settings .writing-defaults ~ .option-row { min-height: 69px; padding: 14px 0 }
+.pm-settings .storage-stats { display: flex; padding: 23px 0; margin-bottom: 30px; border-block: 1px solid var(--line); color: var(--muted); font-size: 13px }
+.pm-settings .storage-stats > div { flex: 1; padding-left: 17px; border-left: 1px solid var(--line) }
+.pm-settings .storage-stats > div:first-child { padding-left: 0; border-left: 0 }
+.pm-settings .storage-stats strong { display: block; margin-top: 8px; color: #f1f3f3; font-weight: 500; font-size: 20px; font-variant-numeric: tabular-nums }
+.pm-settings .location { display: flex; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; background: #151819; gap: 10px }
+.pm-settings .location code { flex: 1; line-height: 1.6; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text }
+.pm-settings .location svg { width: 16px; height: 16px }
+.pm-settings .location + p { margin-top: 12px }
+.pm-settings .view-library { margin-top: 26px }
+.pm-settings .settings-message { flex: none; font-size: 13px; line-height: 1.55; color: #e7ca91; background: #f1b3490b; padding: 9px var(--pad); overflow-wrap: anywhere }
+.pm-settings .settings-message.error { background: #ff7b5c0d; color: #ffb8a4 }
+.pm-settings footer { display: flex; flex: none; gap: 10px; justify-content: flex-end; align-items: center; padding: 17px var(--pad); border-top: 1px solid var(--line) }
+.pm-settings footer .outlined, .pm-settings footer .primary { height: 35px; font-size: 14px; padding: 0 18px }
+.pm-settings .subtle { font-size: 13px; color: #adb3b6; font-weight: 400 }
+.pm-settings .reset { margin-right: auto; height: 34px }
+.pm-settings .subtle:hover:enabled { color: #f0f2f2 }
+.pm-settings button:active:enabled { transform: scale(.97) }
+.pm-settings button:focus-visible { outline-offset: 1px }
+.pm-settings nav button:focus-visible { outline-offset: -2px }
+@media (max-height: 636px) {
+  .pm-settings header,.pm-settings h2 { padding-top: 14px }
+  .pm-settings h2 { min-height: 46px; margin-bottom: 14px }
+  .pm-settings .settings-panel { padding-bottom: 12px }
+  .pm-settings footer { padding-block: 11px }
+  .pm-settings p.description { margin-bottom: 13px }
+  .pm-settings .model-field + .model-field { margin-top: 12px }
+  .pm-settings .test-row { margin-top: 12px; padding-top: 12px }
+  .pm-settings .writing-defaults ~ .option-row { min-height: 60px; padding-block: 9px }
+}
+@media (max-width: 810px) {
+  .pm-settings { --pad: 22px }
+  .pm-settings form { grid-template-columns: 165px minmax(0,1fr) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-settings .spin { animation: none }
+  .pm-settings button:active:enabled, .open-settings:active { transform: none }
+}

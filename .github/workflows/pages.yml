@@ -1,0 +1,83 @@
+name: Website
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['CI and release']
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Never check out or consume pull request artifacts in a privileged workflow.
+    if: >-
+      github.repository == 'wqlttt/paper-maker' &&
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' ||
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Select newest complete public preview
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          node --input-type=module <<'JS'
+          import { appendFileSync, readFileSync } from 'node:fs'
+          const releases = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/releases.json'))
+          const ready = releases.filter(r => !r.draft && /^v\d+\.\d+\.\d+(-[\w.-]+)?$/.test(r.tag_name))
+            .sort((a,b)=>b.published_at.localeCompare(a.published_at))
+            .find(r => {
+              const prefix = 'Paper-Maker-' + r.tag_name.slice(1) + '-'
+              return [prefix+'Windows-x64.zip',prefix+'macOS-arm64.zip','SHA256SUMS.txt'].every(
+                name => r.assets.some(a=>a.state==='uploaded' && a.size>0 && a.name===name))
+            })
+          if (ready) appendFileSync(process.env.GITHUB_OUTPUT, 'tag='+ready.tag_name+'\n')
+          else console.log('Waiting for the first complete release before deploying download links.')
+          JS
+      - name: Build and verify the public files
+        if: steps.release.outputs.tag
+        env:
+          PUBLISHED_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          node scripts/build-site.mjs
+          node --test scripts/site.test.mjs
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.release.outputs.tag
+        with:
+          path: dist/website
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment
