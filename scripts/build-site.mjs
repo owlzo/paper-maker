@@ -38,7 +38,7 @@ for (const name of ['styles.css', 'site.js']) {
   html = html.replace('"' + name + '"', '"' + name + '?v=' + revision + '"')
 }
 for (const name of ['assets/mark.svg','assets/paper-flight.webp',
-  'assets/tour.mp4','assets/library.webp','assets/lucide-LICENSE.txt']) asset(name)
+  'assets/tour.mp4','assets/tour-mobile.mp4','assets/library.webp','assets/lucide-LICENSE.txt']) asset(name)
 for (const [, id] of html.matchAll(/data-template="([a-z0-9-]+)"/g)) {
   for (const ext of ['pdf','webp']) asset('assets/templates/' + id + '.' + ext)
 }

@@ -10,6 +10,7 @@
 
 - [品牌标志](assets/mark.svg) 直接沿用 [桌面端原文件](../desktop/public/mark.svg)。导航、页脚和浏览器图标共用它。
 - [首页实录](assets/tour.mp4) 取自 Paper Maker 的独立示例库，只展示六篇公开论文和英文样稿。62 秒无声视频演示依次插入公式、图片和表格。在原图 2 上点右键，选择「在上方插入图片」，插入曲线图后，原环形图及其两处正文引用自动更新为 Figure 3。根据 OpenMotion 技能指引，用本机 HyperFrames 引擎加入鼠标点击提示。[封面](assets/library.webp) 展示实录起始的文献列表。
+- 手机、窄屏和省流量模式优先使用[流畅版](assets/tour-mobile.mp4)，约 1.3 MB。两版均在播放时才请求视频。高清版缓冲过久时，可以在原位置切换流畅版。更新录屏时，请同时更新流畅版，并按章节按钮的 `data-time` 设置关键帧。
 - [互动样稿](index.html#writing) 以稿件中的顺序分别计算公式、图片与表格编号。图示使用同一组示例数据绘制，录屏使用对应的 PNG，网页版直接使用内嵌 SVG。
 - [模板预览](assets/templates/) 使用应用现有的八种缩略图和对应的 PDF 样稿。图标使用 Lucide，见[许可说明](assets/lucide-LICENSE.txt)。
 - [首屏插画](assets/paper-flight.webp) 由内置 ImageGen 生成，保存为透明背景的 WebP。纸飞机上的文字是插画细节。

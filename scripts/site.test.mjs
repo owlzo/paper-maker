@@ -20,6 +20,10 @@ test('the page loads the matching script and styles and leaves the video on dema
   assert.match(html, /<video [^>]*preload="none"/)
   assert.ok(html.includes('id="retry-video"'))
   assert.ok(hrefs.includes('assets/tour.mp4'))
+  assert.ok(html.includes('data-lite-src="assets/tour-mobile.mp4"'))
+  const mobile = readFileSync(new URL('assets/tour-mobile.mp4',root))
+  assert.equal(mobile.subarray(4,8).toString(),'ftyp')
+  assert.ok(mobile.length < readFileSync(new URL('assets/tour.mp4',root)).length / 3)
 })
 
 test('website works from a project subdirectory and contains no private downloads', () => {

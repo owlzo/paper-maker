@@ -72,6 +72,15 @@ const chapters = $$('.chapters button')
 const videoStatus = $('.video-status')
 const videoMessage = $('.video-status [role="status"]')
 const videoActions = $('.video-actions')
+const retryVideo = $('#retry-video')
+const liteSource = film.dataset.liteSrc
+const connection = navigator.connection
+if (mobile || matchMedia('(max-width: 740px)').matches || connection?.saveData ||
+    ['slow-2g', '2g', '3g'].includes(connection?.effectiveType)) {
+  film.src = liteSource
+} else {
+  retryVideo.textContent = '切换流畅版重试'
+}
 let currentChapter = 0
 let retryPosition = 0
 let bufferingAt = null
@@ -151,7 +160,9 @@ function start(seconds) {
     if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') videoError()
   })
 }
-$('#retry-video').addEventListener('click', () => {
+retryVideo.addEventListener('click', () => {
+  if (film.getAttribute('src') !== liteSource) film.src = liteSource
+  retryVideo.textContent = '重试'
   film.load()
   start(retryPosition)
 })
