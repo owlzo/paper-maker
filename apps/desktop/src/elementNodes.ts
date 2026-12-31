@@ -14,7 +14,7 @@ export function elementNodes(edit: (at: number, event?: MouseEvent) => void, fin
     const inline = type === 'inlineEquation'
     const tag = inline ? 'span' : 'div'
     const attributes = type === 'figure' ? ['asset', 'width', 'caption'] :
-      type === 'dataTable' ? ['cells', 'caption'] : ['value']
+      type === 'dataTable' ? ['cells', 'caption', 'style'] : ['value']
     return Node.create({
       name: type, inline, group: inline ? 'inline' : 'block', atom: true, selectable: true,
       addOptions: () => ({ edit, findTarget }),
@@ -79,10 +79,13 @@ export function crossReferenceNode(findTarget: FindTarget, edit: (at: number, ev
         dom.type = 'button'
         dom.className = 'cross-link'
         dom.contentEditable = 'false'
-        dom.onmousedown = e => e.preventDefault()
+        // Keep selection dragging like ordinary text; only a click without a
+        // selected range opens the editor.
+        dom.ondragstart = e => e.preventDefault()
         dom.onclick = dom.oncontextmenu = e => {
           e.preventDefault()
           e.stopPropagation()
+          if (e.type === 'click' && (window.getSelection()?.toString().trim() || dom.classList.contains('ProseMirror-selectednode'))) return
           const at = getPos()
           if (at != null) edit(at, e.type === 'contextmenu' ? e : undefined)
         }
@@ -92,7 +95,7 @@ export function crossReferenceNode(findTarget: FindTarget, edit: (at: number, ev
           dom.textContent = target?.label ?? missingText
           dom.title = target ? target.description + ' · 点击编辑交叉引用' : '目标已删除或不再编号，点击修复'
         })
-        return { dom, destroy: stop, stopEvent: () => true, ignoreMutation: () => true }
+        return { dom, destroy: stop, stopEvent: (event: Event) => event.type === 'click' || event.type === 'contextmenu', ignoreMutation: () => true }
       }
     },
   })

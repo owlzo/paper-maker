@@ -124,7 +124,8 @@ fn split_source<'a>(
         CJK
     };
     let rest = rest.strip_prefix(fonts).unwrap_or(rest);
-    let header = &tex[..tex.len() - rest.len()];
+    let (rest, layout) = layout_overrides(rest)?;
+    let header = format!("{}{}", &tex[..tex.len() - rest.len()], layout);
     // Extract the embedded data before compiling. Rewriting a filecontents*
     // block at every TeX pass otherwise triggers unnecessary extra reruns.
     let (body, bib) = if let Some(contents) = rest
@@ -178,6 +179,47 @@ fn split_source<'a>(
     }
     validate_commands(content, false, bst, images)?;
     Ok((format!("{header}{body}\n"), bib))
+}
+
+// Optional user layout overrides emitted before \begin{document}: a strict,
+// bounded subset of spacing commands. Returns the text after the block and the
+// normalised block to prepend to the header.
+fn layout_overrides(mut text: &str) -> Result<(&str, String)> {
+    let mut lines = Vec::new();
+    for _ in 0..3 {
+        let rest = text.trim_start_matches(['\r', '\n']);
+        if let Some(args) = rest.strip_prefix(r"\linespread{") {
+            let (value, tail) = args.split_once('}').ok_or(INVALID)?;
+            let number = bounded_number(value, 1.0, 3.0)?;
+            lines.push(format!("\\linespread{{{}}}", number));
+            text = tail;
+        } else if let Some(args) = rest.strip_prefix(r"\setlength{\parindent}{") {
+            let (value, tail) = args.split_once('}').ok_or(INVALID)?;
+            let number = bounded_number(value, 0.0, 48.0)?;
+            lines.push(format!("\\setlength{{\\parindent}}{{{}pt}}", number));
+            text = tail;
+        } else if let Some(args) = rest.strip_prefix(r"\setlength{\parskip}{") {
+            let (value, tail) = args.split_once('}').ok_or(INVALID)?;
+            let number = bounded_number(value, 0.0, 36.0)?;
+            lines.push(format!("\\setlength{{\\parskip}}{{{}pt}}", number));
+            text = tail;
+        } else {
+            break;
+        }
+    }
+    if lines.is_empty() {
+        return Ok((text, String::new()));
+    }
+    Ok((text, format!("{}\n", lines.join("\n"))))
+}
+
+fn bounded_number(value: &str, min: f64, max: f64) -> Result<String> {
+    let weight = value.strip_suffix("pt").unwrap_or(value);
+    let number: f64 = weight.parse().map_err(|_| INVALID)?;
+    if !number.is_finite() || number < min || number > max || weight.len() > 6 {
+        return Err(INVALID.into());
+    }
+    Ok(format!("{:.2}", number))
 }
 
 fn validate_commands(
@@ -443,6 +485,9 @@ fn table<'a>(text: &'a str, labels: &mut HashSet<&'a str>) -> Result<&'a str> {
     let text = escaped_field(expect(text, r"\caption{")?, "}")?;
     let text = optional_label(text, "pmtab-", labels)?;
     let text = expect(text, r"\small")?;
+    // Three-line tables set booktabs rule weights before the tabular. Both
+    // lengths are optional so older drafts and \hline tables still validate.
+    let (text, _) = table_rule_widths(text)?;
     let text = expect(text, r"\begin{tabular}{")?;
     // Match one of eight fixed layouts; never accept a caller-defined column macro.
     let (cols, text) = (1..=8)
@@ -453,24 +498,112 @@ fn table<'a>(text: &'a str, labels: &mut HashSet<&'a str>) -> Result<&'a str> {
                 .map(|rest| (n, rest))
         })
         .ok_or(INVALID)?;
-    let mut text = expect(text, r"\hline")?;
-    for row in 0..18 {
+    // Three-line tables use booktabs rules; the other styles use \hline with
+    // an optional \noalign{\hrule height Npt} carrying the rule weight.
+    // The first rule is required and must be a top rule or \hline.
+    let (first, rest) = parse_table_rule(text)?.ok_or(INVALID)?;
+    if !matches!(first, "top" | "hline") {
+        return Err(INVALID.into());
+    }
+    let mut text = rest.trim_start();
+    let mut rows = 0;
+    let mut closed = false;
+    loop {
+        // At most one rule may follow each row. An inner weight of 0 omits
+        // the separator, so a missing rule between body rows is valid too.
+        // The bottom rule (or a final \hline for older drafts) closes the table.
+        if let Some((kind, rest)) = parse_table_rule(text)? {
+            text = rest.trim_start();
+            match kind {
+                "bottom" => closed = true,
+                "mid" | "hline" => {
+                    if text.starts_with(r"\end{tabular}") {
+                        closed = true;
+                    }
+                }
+                _ => return Err(INVALID.into()),
+            }
+        }
+        if text.starts_with(r"\end{tabular}") {
+            if rows < 1 || !closed {
+                return Err(INVALID.into());
+            }
+            return expect(expect(text, r"\end{tabular}")?, r"\end{table}");
+        }
+        if closed || rows >= 18 {
+            return Err(INVALID.into());
+        }
         for col in 0..cols {
             let delimiter = if col + 1 == cols { r"\\" } else { "&" };
-            text = if row == 0 {
-                let rest = escaped_field(expect(text, r"\textbf{")?, "}")?;
-                expect(rest, delimiter)?
+            text = if rows == 0 {
+                match text.strip_prefix(r"\textbf{") {
+                    Some(rest) => expect(escaped_field(rest, "}")?, delimiter)?,
+                    None => escaped_field(text, delimiter)?,
+                }
             } else {
                 escaped_field(text, delimiter)?
             };
+            text = text.trim_start();
         }
-        if row == 0 {
-            text = expect(text, r"\hline")?;
-        } else if let Some(rest) = text.trim_start().strip_prefix(r"\hline") {
-            return expect(expect(rest, r"\end{tabular}")?, r"\end{table}");
+        rows += 1;
+    }
+}
+
+fn check_table_weight(value: &str) -> Result<()> {
+    // Weights are written by the editor as "1.00pt"; accept a bounded decimal.
+    let number = value.strip_suffix("pt").ok_or(INVALID)?;
+    let weight: f32 = number.parse().map_err(|_| INVALID)?;
+    if !(0.0..=3.0).contains(&weight) || number.len() > 8 {
+        return Err(INVALID.into());
+    }
+    Ok(())
+}
+
+fn parse_table_rule(text: &str) -> Result<Option<(&'static str, &str)>> {
+    let text = text.trim_start();
+    for (token, kind) in [
+        (r"\toprule", "top"),
+        (r"\midrule", "mid"),
+        (r"\bottomrule", "bottom"),
+    ] {
+        if let Some(rest) = text.strip_prefix(token) {
+            // booktabs rules take no arguments; reject anything attached.
+            if rest.starts_with('[') || rest.starts_with('{') {
+                return Err(INVALID.into());
+            }
+            return Ok(Some((kind, rest)));
         }
     }
-    Err(INVALID.into())
+    if let Some(rest) = text.strip_prefix(r"\hline") {
+        let rest = match rest.strip_prefix(r"\noalign{\hrule height ") {
+            Some(args) => {
+                let (weight, tail) = args.split_once('}').ok_or(INVALID)?;
+                check_table_weight(weight)?;
+                tail
+            }
+            None => rest,
+        };
+        return Ok(Some(("hline", rest)));
+    }
+    Ok(None)
+}
+
+// Consume the optional rule-width declarations emitted before \begin{tabular}.
+// Returns the remaining text and the number of declarations seen.
+fn table_rule_widths<'a>(mut text: &'a str) -> Result<(&'a str, usize)> {
+    let mut count = 0;
+    loop {
+        let trimmed = text.trim_start();
+        let rest = trimmed
+            .strip_prefix(r"\setlength{\heavyrulewidth}{")
+            .or_else(|| trimmed.strip_prefix(r"\setlength{\lightrulewidth}{"));
+        let Some(rest) = rest else { break };
+        let (weight, tail) = rest.split_once('}').ok_or(INVALID)?;
+        check_table_weight(weight)?;
+        text = tail;
+        count += 1;
+    }
+    Ok((text, count))
 }
 
 fn find_engine(

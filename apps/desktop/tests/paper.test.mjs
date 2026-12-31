@@ -163,3 +163,22 @@ test('editor heading levels map to distinct LaTeX sectioning commands and stay u
   ] } }, [], [])
   assert.ok(clamped.includes('\subparagraph{Deep}'))
 })
+
+test('saved layout overrides emit a bounded LaTeX spacing preamble', () => {
+  const draft = blankDraft()
+  draft.template = 'ieee'
+  draft.layout = { 'body.lineHeight': 1.75, 'body.firstLineIndent': 21, 'body.paragraphSpacing': 3, 'body.fontSize': 14 }
+  const tex = paperTex(draft, [], [])
+  const start = tex.indexOf('\linespread{1.75}')
+  assert.ok(start > 0, 'linespread emitted')
+  assert.ok(tex.includes(String.raw`\setlength{\parindent}{21.00pt}`))
+  assert.ok(tex.includes(String.raw`\setlength{\parskip}{3.00pt}`))
+  // Must come before \begin{document} and never include non-whitelisted fields.
+  assert.ok(start < tex.indexOf(String.raw`\begin{document}`))
+  assert.ok(!tex.includes('fontsize'))
+  assert.ok(!tex.includes('14pt'))
+  // Invalid values are ignored instead of reaching TeX.
+  const bad = paperTex({ ...draft, layout: { 'body.lineHeight': '\\input{x}' } }, [], [])
+  assert.ok(!bad.includes(String.raw`\input`))
+  assert.ok(!bad.includes(String.raw`\linespread`))
+})

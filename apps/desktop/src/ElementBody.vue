@@ -40,7 +40,7 @@ watch(() => props.data.asset, async (asset, _, cleanup) => {
   </figure>
   <figure v-else class="article-table">
     <figcaption>{{ label }}. {{ data.caption }}</figcaption>
-    <PaperTable :cells="data.cells"/>
+    <PaperTable :cells="data.cells" :style="data.style"/>
   </figure>
 </template>
 

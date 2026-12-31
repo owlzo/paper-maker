@@ -7,6 +7,7 @@ import PreviewZoom from './PreviewZoom.vue'
 import type { JSONContent } from '@tiptap/vue-3'
 import { layouts, type Draft } from './paper'
 import type { formatCitations } from './citations'
+import { effectiveLayout, previewVars } from './layoutTokens'
 import { previewRanges, type PreviewSelection } from './selectionSync'
 
 type References = ReturnType<typeof formatCitations>
@@ -33,6 +34,8 @@ watch(percent, async () => {
 const layout = computed(() => layouts[props.draft.template])
 const labels = computed(() => new Map(props.references.map(r => [r.id, r.inline])))
 const front = computed(() => props.draft.front)
+const hasCustomLayout = computed(() => Object.keys(props.draft.layout ?? {}).length > 0)
+const layoutStyle = computed(() => previewVars(effectiveLayout(props.draft.template, props.draft.layout ?? {})))
 type HighlightRegistry = { set: (name: string, value: unknown) => void; delete: (name: string) => void }
 const highlightSupport = typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight !== 'undefined'
 let syncing = false
@@ -124,7 +127,7 @@ const ReferenceText = (p: { entry: References[number] }) => parts(p.entry.parts)
 <template>
   <div ref="page" class="instant-stage" tabindex="0" aria-label="即时排版">
     <div class="paper-width" :style="{ '--magnification': percent / 100 }">
-      <div class="imprint" :class="[draft.template, { columns: layout.columns === 2 }]">
+      <div class="imprint" :class="[draft.template, { columns: layout.columns === 2, 'custom-layout': hasCustomLayout }]" :style="layoutStyle">
         <h1>{{ draft.title.trim() || 'Untitled' }}</h1>
         <div v-if="front.authors" class="authors">{{ front.authors }}</div>
         <div v-if="front.affiliation && draft.template !== 'ieee-journal'" class="affiliation">{{ front.affiliation }}</div>
@@ -209,4 +212,8 @@ footer { font-size: .85em; width: 48%; border-top: .08em solid; margin-top: 2em;
 .acm .flow :deep(h2), .acm .preface b { text-transform: uppercase; }
 .lncs { padding: var(--pm-page-mt, 13%) var(--pm-page-mr, 16%) var(--pm-page-mb, 13%) var(--pm-page-ml, 16%); }
 .lncs .preface b { display: inline; margin-right: .6em; }
+/* Explicit user tokens from the workbench override template-specific looks. */
+.custom-layout { padding-top: var(--pm-page-mt, 10%); padding-bottom: var(--pm-page-mb, 10%); padding-left: var(--pm-page-ml, 11%); padding-right: var(--pm-page-mr, 11%); font-size: var(--pm-body-size, 2.14cqw); line-height: var(--pm-body-lh, 1.34); text-align: var(--pm-body-align, justify); }
+.custom-layout .flow :deep(h1) { font-size: var(--pm-title-size, 1.8em); }
+.custom-layout .columns { font-size: var(--pm-body-size, 1.84cqw); }
 </style>

@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/vue-3'
 import { equationTex, isEquation } from './equation.ts'
-import { isTable } from './table.ts'
+import { isTable, isTableStyle, tableStyleOf, type TableStyle } from './table.ts'
 
 export const kinds = ['equation', 'inlineEquation', 'figure', 'dataTable'] as const
 export type ElementKind = typeof kinds[number]
@@ -29,6 +29,7 @@ export function isElement(node: JSONContent): node is PaperElement {
   if (node.type === 'equation' || node.type === 'inlineEquation') return isEquation(a.value)
   if (typeof a.caption !== 'string' || a.caption.length > 500) return false
   if (node.type === 'figure') return isAsset(a.asset) && Number.isInteger(a.width) && a.width >= 10 && a.width <= 100
+  if (a.style != null && !isTableStyle(a.style)) return false
   return node.type === 'dataTable' && isTable(a.cells)
 }
 export function assetsOf(doc: JSONContent): string[] {
@@ -57,14 +58,42 @@ export function elementTex(node: JSONContent, figure: number, escape: (s: string
     case 'dataTable': {
       const cells = a.cells as string[][]
       const cols = cells[0].length
+      const style: TableStyle = tableStyleOf(a.style)
       const spec = ('p{\\dimexpr\\linewidth/' + cols + '-2\\tabcolsep\\relax}').repeat(cols)
       const rows = cells.map((row, i) => row.map(cell =>
-        i ? escape(cell) : '\\textbf{' + escape(cell) + '}').join(' & ') + ' \\\\')
+        i || !style.headerBold ? escape(cell) : '\\textbf{' + escape(cell) + '}').join(' & ') + ' \\\\')
+      const pt = (value: number) => value.toFixed(2) + 'pt'
+      // booktabs rules take no width argument. Put the user's weights in
+      // \heavyrulewidth / \lightrulewidth (or \arrayrulewidth) inside the
+      // table group so \toprule, \midrule and \bottomrule honour them.
+      // grid/rule use \hline; a zero inner weight omits the separator.
+      const hline = (weight: number) => weight > 0
+        ? '\\hline\\noalign{\\hrule height ' + pt(weight) + '}' : ''
+      const lines = style.lines === 'three'
+        ? {
+            setup: ['\\setlength{\\heavyrulewidth}{' + pt(style.outer) + '}',
+              '\\setlength{\\lightrulewidth}{' + pt(style.inner) + '}'],
+            top: '\\toprule',
+            head: style.inner > 0 ? '\\midrule' : '',
+            between: '',
+            bottom: '\\bottomrule',
+          }
+        : {
+            setup: [],
+            top: hline(style.outer),
+            head: hline(style.inner),
+            between: hline(style.inner),
+            bottom: hline(style.outer),
+          }
+      const between = lines.between ? '\n' + lines.between + '\n' : '\n'
+      const body = rows.slice(1).join(between)
       return [
         '\\begin{table}[htbp]', '\\centering', '\\caption{' + escape(a.caption) + '}', label + '\\small',
-        '\\begin{tabular}{' + spec + '}', '\\hline', rows[0], '\\hline', ...rows.slice(1),
-        '\\hline', '\\end{tabular}', '\\end{table}',
-      ].join('\n')
+        ...lines.setup,
+        '\\begin{tabular}{' + spec + '}',
+        lines.top, rows[0], lines.head, body, lines.bottom,
+        '\\end{tabular}', '\\end{table}',
+      ].filter(line => line !== '').join('\n')
     }
   }
 }

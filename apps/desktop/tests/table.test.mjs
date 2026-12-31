@@ -58,3 +58,20 @@ test('an unsafe or overflowing paste rejects the whole operation instead of sile
   assert.throws(() => pasteTable(target, 'a', 0, 0.5))
   assert.equal(pasteTable(target, 'x\r\n', 17, 7).cells[17][7], 'x')
 })
+
+test('table style defaults to a classic three-line table and validates bounded rule weights', async () => {
+  const { defaultTableStyle, isTableStyle, tableStyleOf, tableWeight } = await import('../src/table.ts')
+  assert.deepEqual(defaultTableStyle, { lines: 'three', outer: 1, inner: 0.5, align: 'center', headerBold: true })
+  assert.deepEqual(tableStyleOf(undefined), defaultTableStyle)
+  assert.deepEqual(tableStyleOf({ lines: 'bogus' }), defaultTableStyle)
+  assert.ok(isTableStyle(defaultTableStyle))
+  for (const bad of [null, {}, { ...defaultTableStyle, lines: 'double' }, { ...defaultTableStyle, outer: 0 },
+    { ...defaultTableStyle, outer: 3 }, { ...defaultTableStyle, inner: -0.25 }, { ...defaultTableStyle, inner: 1.75 },
+    { ...defaultTableStyle, align: 'right' }, { ...defaultTableStyle, headerBold: 'yes' }, { ...defaultTableStyle, outer: NaN }]) {
+    assert.equal(isTableStyle(bad), false)
+  }
+  for (const mode of ['grid', 'rule']) assert.ok(isTableStyle({ ...defaultTableStyle, lines: mode }))
+  assert.equal(tableWeight(0.1, 0.25, 2.5), 0.25)
+  assert.equal(tableWeight(9, 0.25, 2.5), 2.5)
+  assert.equal(tableWeight(0.6, 0, 1.5), 0.5)
+})

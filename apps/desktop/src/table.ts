@@ -3,6 +3,48 @@ export const MAX_ROWS = 18
 export const MAX_COLUMNS = 8
 export const CELL_LIMIT = 500
 
+export type TableLines = 'three' | 'grid' | 'rule'
+export type TableAlign = 'left' | 'center'
+export interface TableStyle {
+  lines: TableLines
+  outer: number   // outer rule weight in pt
+  inner: number   // inner/header rule weight in pt
+  align: TableAlign
+  headerBold: boolean
+}
+
+export const tableLineModes: { value: TableLines; label: string; detail: string }[] = [
+  { value: 'three', label: '三线表', detail: '上下框线与表头线，无竖线' },
+  { value: 'grid', label: '全框线', detail: '每个单元格带横竖线' },
+  { value: 'rule', label: '仅横线', detail: '行间横线，无竖线' },
+]
+export const defaultTableStyle: TableStyle = {
+  lines: 'three', outer: 1.0, inner: 0.5, align: 'center', headerBold: true,
+}
+
+function inRange(value: unknown, min: number, max: number) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+}
+
+export function isTableStyle(value: unknown): value is TableStyle {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const s = value as Record<string, unknown>
+  return (s.lines === 'three' || s.lines === 'grid' || s.lines === 'rule')
+    && inRange(s.outer, 0.25, 2.5) && inRange(s.inner, 0, 1.5)
+    && (s.align === 'left' || s.align === 'center')
+    && typeof s.headerBold === 'boolean'
+}
+
+// Tables saved before visual styles keep the original three-line look.
+export function tableStyleOf(value: unknown): TableStyle {
+  return isTableStyle(value) ? { ...value } : { ...defaultTableStyle }
+}
+
+// Snap to 0.25 pt so sliders, typography and LaTeX agree on the same number.
+export function tableWeight(value: number, min: number, max: number) {
+  return Math.round(Math.min(max, Math.max(min, value)) * 4) / 4
+}
+
 // Keep the saved representation identical to the single-line grid inputs.
 export function isCell(value: unknown): value is string {
   return typeof value === 'string' && value.length <= CELL_LIMIT && !/[\x00-\x1f\x7f]/.test(value)

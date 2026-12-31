@@ -11,7 +11,7 @@ import type { WriteRequest } from './assistantWriting'
 import {
   ArrowDown, ArrowLeft, ArrowUp, Bold, BookOpenText, Check, Eye, LoaderCircle, ChevronDown,
   Download, FileText, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Italic, Link2, Locate, Pilcrow, Plus, Quote, Redo2, Search, Undo2,
-  X, PanelRight, PenLine, Image as ImageIcon, Radical, Table2, Pencil, Trash2, TriangleAlert, Sparkles,
+  X, PanelRight, PenLine, Image as ImageIcon, Radical, SlidersHorizontal, Table2, Pencil, Trash2, TriangleAlert, Sparkles,
 } from 'lucide-vue-next'
 import type { Entry as Work } from './types'
 
@@ -21,6 +21,9 @@ import { resolvedDraft, resolveSources } from './referenceLinks'
 import CitationPicker from './CitationPicker.vue'
 import { formatCitations, styles, savedStyle, citationAttribution, citationNotices, type Source, type Style } from './citations'
 import { blankDraft, exampleDraft, hasExample, source, citationNode, paperTex, layouts, savedTemplate, type Template, type Draft } from './paper'
+import {
+  LAYOUT_FIELDS, effectiveLayout, editorVars, savedLayout, type LayoutPreset, type LayoutTokens, type LayoutValue,
+} from './layoutTokens'
 import { mapSelection } from './selectionSync'
 import TemplatePicker from './TemplatePicker.vue'
 import LivePreview from './LivePreview.vue'
@@ -35,6 +38,7 @@ const CrossReferencePicker = defineAsyncComponent(() => import('./CrossReference
 const ElementDialog = defineAsyncComponent(() => import('./ElementDialog.vue'))
 
 const ProofView = defineAsyncComponent(() => import('./ProofView.vue'))
+const LayoutWorkbench = defineAsyncComponent(() => import('./LayoutWorkbench.vue'))
 const native = isTauri()
 const props = defineProps<{
   paperId: string; name: string; items: Work[]; pendingId: string; sample: boolean
@@ -267,6 +271,33 @@ const style = ref<Style>(initial.style)
 const template = ref(initial.template)
 const front = ref(initial.front)
 const layout = computed(() => layouts[template.value])
+const layoutOverrides = ref<LayoutTokens>(savedLayout(initial.layout))
+const workbenchOpen = ref(false)
+const layoutStyle = computed(() => editorVars(effectiveLayout(template.value, layoutOverrides.value)))
+function updateLayout(key: string, value: LayoutValue) {
+  layoutOverrides.value = { ...layoutOverrides.value, [key]: value }
+}
+function resetLayout(key: string) {
+  const next = { ...layoutOverrides.value }
+  delete next[key]
+  layoutOverrides.value = next
+}
+function resetAllLayout() {
+  layoutOverrides.value = {}
+}
+function applyLayoutPreset(preset: LayoutPreset) {
+  if (!Object.hasOwn(layouts, preset.base)) return
+  // Apply the tokens after the template watch has cleared previous overrides.
+  const base = preset.base as Template
+  if (template.value === base) layoutOverrides.value = savedLayout(preset.tokens)
+  else {
+    template.value = base
+    nextTick(() => { layoutOverrides.value = savedLayout(preset.tokens) })
+  }
+}
+watch(template, (next, previous) => {
+  if (previous !== undefined) layoutOverrides.value = {}
+})
 const layoutPicker = ref<InstanceType<typeof TemplatePicker>>()
 const proofTemplate = ref<Template>(initial.template)
 const trial = ref(false)
@@ -367,6 +398,7 @@ function snapshot(view: DocumentView): Draft {
   return {
     title: title.value, style: style.value, template: template.value, front: front.value,
     doc: view.getJSON(), cursor: view.state.selection.head,
+    layout: Object.keys(layoutOverrides.value).length ? { ...layoutOverrides.value } : undefined,
   }
 }
 function persist(view: DocumentView) {
@@ -619,7 +651,7 @@ watch(editor, e => {
   e.commands.setTextSelection(initial.cursor ?? cursor)
   if (!saveError.value) persist(e)
 })
-watch([title, style, template, front], () => {
+watch([title, style, template, front, layoutOverrides], () => {
   if (editor.value) persist(editor.value)
   exportError.value = ''
 }, { deep: true })
@@ -835,6 +867,10 @@ function backToEdit(apply = false) {
       <div class="output-actions">
         <CitationPicker v-model="style" :sources="sources" :fallback="fallback" :bst="layout.bst" />
         <TemplatePicker ref="layoutPicker" v-model="template" :native="native" :citation-name="styles[style].short" @preview="typeset"/>
+        <button type="button" class="workbench-toggle" :aria-pressed="workbenchOpen" aria-label="版式工作台"
+          :title="workbenchOpen ? '收起版式工作台' : '打开版式工作台，调整字体、字号、行距与页边距'" @click="workbenchOpen = !workbenchOpen">
+          <SlidersHorizontal/><span>版式</span><i v-if="Object.keys(layoutOverrides).length">{{ Object.keys(layoutOverrides).length }}</i>
+        </button>
         <button type="button" class="toggle-preview" :aria-pressed="showPreview" aria-label="实时预览"
           :title="showPreview ? '收起实时预览' : compactAi ? '收起 AI 助手并打开实时预览' : '打开实时预览'" @click="togglePreview"><PanelRight/><span>实时预览</span></button>
         <details ref="exportMenu" class="export-menu" @keydown.esc="closeMenu">
@@ -866,8 +902,8 @@ function backToEdit(apply = false) {
           </button>
         </div>
         <div ref="desk" class="writing-desk" @scroll.passive="trackScroll" @drop.capture="dropImage">
-          <article class="sheet" :class="{ conference: !showPreview && !aiOpen && layout.columns === 2 }"
-            :data-template="template"
+          <article class="sheet" :class="{ conference: !showPreview && !aiOpen && layout.columns === 2, 'custom-layout': Object.keys(layoutOverrides).length > 0 }"
+            :data-template="template" :style="layoutStyle"
             @focusin="trackField" @input="trackField" @select.capture="trackField" @keyup="trackField" @mouseup="trackField">
             <div class="draft-title" :data-mirror="title + ' '">
               <textarea v-model="title" data-ai-field="标题" aria-label="手稿标题" rows="1" placeholder="未命名手稿" @keydown.enter="onTitleEnter" />
@@ -910,6 +946,10 @@ function backToEdit(apply = false) {
           :targets="targets" :broken="!!brokenCount"
           :progress="progress" :paused="!!proof || compiling" :selection="previewSelection" @expand="typeset()"/>
       </template>
+      <LayoutWorkbench v-if="!proof" :open="workbenchOpen" :template="template"
+        :tokens="effectiveLayout(template, layoutOverrides)" :overrides="layoutOverrides"
+        @update="updateLayout" @reset="resetLayout" @reset-all="resetAllLayout" @apply-preset="applyLayoutPreset"
+        @close="workbenchOpen = false"/>
     </div>
     <div v-if="compiling" class="compile-mask" role="status"><LoaderCircle/> 正在本机排版…</div>    <div v-if="!proof" class="writing-status" :inert="compiling">
       <div class="section-list" aria-label="手稿大纲">
@@ -998,6 +1038,27 @@ function backToEdit(apply = false) {
 .manuscript button:disabled { opacity: .42; cursor: default; }
 .manuscript button:hover:enabled { background: #ffffff11; }
 .manuscript button[aria-pressed=true] { background: #c2ee321c; color: var(--accent); }
+.writing-tools button.workbench-toggle { font-size: 13px; background: #232627; border: 1px solid #3d4143; }
+.writing-tools button.workbench-toggle[aria-pressed=true] { background: #c2ee3215; border-color: #c2ee3245; color: var(--accent); }
+.workbench-toggle i { font-style: normal; font-size: 11px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #1c220e; display: inline-flex; align-items: center; justify-content: center; }
+/* Layout tokens set from the workbench drive the editor sheet. */
+.sheet.custom-layout { font-family: var(--pm-body-font, "Times New Roman", "Songti SC", "STSong", "SimSun", serif); font-size: var(--pm-body-size, 16px); line-height: var(--pm-body-lh, 1.95); }
+.sheet.custom-layout .draft-title textarea, .sheet.custom-layout .draft-title::after {
+  font-size: var(--pm-title-size, clamp(23px, 3.5cqw, 32px)); font-weight: var(--pm-title-weight, 700); font-style: var(--pm-title-style, normal); text-align: var(--pm-title-align, left); margin-bottom: var(--pm-title-mb, 12px);
+}
+.sheet.custom-layout .byline { font-size: var(--pm-author-size, 1.08em); text-align: var(--pm-author-align, left); font-style: var(--pm-author-style, normal); margin-bottom: var(--pm-author-mb, 18px); }
+.sheet.custom-layout .preface, .sheet.custom-layout .paper-meta { font-size: var(--pm-abstract-size, .96em); line-height: var(--pm-abstract-lh, 1.5); margin-bottom: var(--pm-abstract-mb, 18px); }
+.sheet.custom-layout .draft-body :deep(.tiptap p) { margin: var(--pm-para-gap, .55em) 0; text-align: var(--pm-body-align, justify); text-indent: var(--pm-first-indent, 0); }
+.sheet.custom-layout .bibliography { font-size: var(--pm-ref-size, 15px); line-height: var(--pm-ref-lh, 1.55); }
+.sheet.custom-layout :deep(.article-figure figcaption), .sheet.custom-layout :deep(.article-table figcaption) { font-size: var(--pm-caption-size, .9em); }
+.sheet.custom-layout :deep(.paper-table) { font-size: var(--pm-table-size, .9em); }
+.sheet.custom-layout .draft-body :deep(.tiptap h1) { font-size: var(--pm-h1-size, 1.5em); font-weight: var(--pm-h1-weight, 700); font-style: var(--pm-h1-style, normal); margin: var(--pm-h1-mt, 1.1em) 0 var(--pm-h1-mb, .35em); text-align: var(--pm-h1-align, left); }
+.sheet.custom-layout .draft-body :deep(.tiptap h2) { font-size: var(--pm-h2-size, 1.27em); font-weight: var(--pm-h2-weight, 700); font-style: var(--pm-h2-style, normal); margin: var(--pm-h2-mt, 1.25em) 0 var(--pm-h2-mb, .35em); text-align: var(--pm-h2-align, left); }
+.sheet.custom-layout .draft-body :deep(.tiptap h3) { font-size: var(--pm-h3-size, 1.12em); font-weight: var(--pm-h3-weight, 700); font-style: var(--pm-h3-style, normal); margin: var(--pm-h3-mt, 1.1em) 0 var(--pm-h3-mb, .35em); text-align: var(--pm-h3-align, left); }
+.sheet.custom-layout .draft-body :deep(.tiptap h4) { font-size: var(--pm-h4-size, 1em); font-weight: var(--pm-h4-weight, 700); font-style: var(--pm-h4-style, normal); margin: var(--pm-h4-mt, 1.1em) 0 var(--pm-h4-mb, .35em); text-align: var(--pm-h4-align, left); }
+.sheet.custom-layout .draft-body :deep(.tiptap h5) { font-size: var(--pm-h5-size, .95em); font-weight: var(--pm-h5-weight, 700); font-style: var(--pm-h5-style, normal); margin: var(--pm-h5-mt, 1.1em) 0 var(--pm-h5-mb, .35em); text-align: var(--pm-h5-align, left); }
+.sheet.custom-layout .draft-body :deep(.tiptap h6) { font-size: var(--pm-h6-size, .9em); font-weight: var(--pm-h6-weight, 700); font-style: var(--pm-h6-style, normal); margin: var(--pm-h6-mt, 1.1em) 0 var(--pm-h6-mb, .35em); text-align: var(--pm-h6-align, left); }
+.sheet.custom-layout { padding-top: var(--pm-page-mt, clamp(40px, 5cqw, 64px)); padding-bottom: var(--pm-page-mb, clamp(48px, 8cqw, 108px)); padding-left: var(--pm-page-ml, clamp(36px, 7cqw, 90px)); padding-right: var(--pm-page-mr, clamp(36px, 7cqw, 90px)); }
 .manuscript button:focus-visible { outline: 1px solid var(--accent); }
 .manuscript svg { flex-shrink: 0; width: 17px; height: 17px; stroke-width: 1.7; }
 .writing-tools, .format-actions, .writing-status, .section-list, .save-state {
@@ -1340,6 +1401,18 @@ function backToEdit(apply = false) {
   font-size: 1.19em; text-transform: none; text-align: left; font-weight: 700; line-height: 1.35;
 }
 .paired .sheet[data-template] .draft-body :deep(.tiptap p) { text-align: left; margin: .7em 0; text-indent: 0; }
+/* The paired editor pane is narrower; keep user tokens in force there too. */
+.paired .sheet.custom-layout { font-size: var(--pm-body-size, clamp(15px, 3.45cqw, 17px)); line-height: var(--pm-body-lh, 1.58); }
+.paired .sheet.custom-layout .draft-title, .paired .sheet.custom-layout .draft-title textarea, .paired .sheet.custom-layout .draft-title::after {
+  font-size: var(--pm-title-size, clamp(21px, 5.5cqw, 28px)); font-weight: var(--pm-title-weight, 700);
+  font-style: var(--pm-title-style, normal); text-align: var(--pm-title-align, left);
+}
+.paired .sheet.custom-layout .byline { text-align: var(--pm-author-align, left); font-size: var(--pm-author-size, 1em); }
+.paired .sheet.custom-layout .paper-meta { font-size: var(--pm-abstract-size, .98em); line-height: var(--pm-abstract-lh, 1.5); }
+.paired .sheet.custom-layout .draft-body :deep(.tiptap p) { margin: var(--pm-para-gap, .7em) 0; text-align: var(--pm-body-align, left); text-indent: var(--pm-first-indent, 0); }
+.paired .sheet.custom-layout .draft-body :deep(.tiptap h2) { font-size: var(--pm-h2-size, 1.19em); font-weight: var(--pm-h2-weight, 700); font-style: var(--pm-h2-style, normal); text-align: var(--pm-h2-align, left); }
+.paired .sheet.custom-layout .draft-body :deep(.tiptap h3) { font-size: var(--pm-h3-size, 1.12em); font-weight: var(--pm-h3-weight, 700); font-style: var(--pm-h3-style, normal); text-align: var(--pm-h3-align, left); }
+.paired .sheet.custom-layout .bibliography { font-size: var(--pm-ref-size, 15px); line-height: var(--pm-ref-lh, 1.55); }
 .paired .sheet[data-template] .draft-body :deep(.source-link) { white-space: normal; display: inline; }
 .paired .credits { color: #737773; padding: 10px; }
 @container (width < 870px) {
