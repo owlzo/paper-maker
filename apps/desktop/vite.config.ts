@@ -7,7 +7,16 @@ for (const folder of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
   if (existsSync(path)) cpSync(path, 'public/pdfjs/' + folder, { recursive: true })
 }
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), {
+    // Both desktop WebViews support WOFF2. Avoid shipping two duplicate
+    // legacy formats of each math font in every offline installation.
+    name: 'katex-woff2',
+    enforce: 'pre',
+    transform(css, id) {
+      if (!id.replaceAll('\\', '/').endsWith('/katex/dist/katex.css')) return
+      return css.replace(/format\("woff2"\),[^;]+;/g, 'format("woff2");')
+    },
+  }],
   clearScreen: false,
   server: { host: '127.0.0.1', fs: {allow: ['.', '../../output/pdf/AI 论文']}, watch: { ignored: ['**/src-tauri/**'] } },
   build: {

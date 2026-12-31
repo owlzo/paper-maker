@@ -10,6 +10,7 @@ on:
     paths:
       - 'apps/desktop/**'
       - 'scripts/package-*'
+      - 'scripts/check-*.mjs'
       - 'output/**'
       - '.gitattributes'
       - '.github/workflows/ci.yml'
@@ -49,6 +50,7 @@ jobs:
       - name: Check public website, samples and version
         run: |
           node --check apps/website/site.js
+          for script in scripts/tour/*.cjs; do node --check "$script"; done
           node scripts/build-site.mjs
           node --test scripts/site.test.mjs
           node scripts/check-ui.mjs
@@ -110,7 +112,7 @@ jobs:
           PAPER_MAKER_MAC_TARGET: ${{ matrix.target }}
         run: pnpm run ${{ matrix.command }}
       - name: Run native and loopback tests
-        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml -- --include-ignored --skip compile_offline --skip check_public_pdfs
+        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml -- --include-ignored --skip compile_offline --skip check_public_pdfs --skip check_pdf_download
       - name: Verify lockfiles stayed unchanged
         run: git diff --exit-code -- pnpm-lock.yaml src-tauri/Cargo.lock
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -151,12 +153,21 @@ jobs:
           unzip -Z1 "$win" | grep -Fx 'Paper Maker.exe'
           sha256sum "$mac" "$win" > SHA256SUMS.txt
           cat > notes.md <<'NOTES'
-          [官网与实录](https://wqlttt.github.io/paper-maker/) · [使用指南](https://github.com/wqlttt/paper-maker/blob/main/docs/使用指南.md) · [六篇示例论文](https://wqlttt.github.io/paper-maker/#papers)
+          [官网](https://wqlttt.github.io/paper-maker/) · [88 秒实录](https://wqlttt.github.io/paper-maker/#tour) · [试试 AI 写作](https://wqlttt.github.io/paper-maker/#ai) · [使用指南](https://github.com/wqlttt/paper-maker/blob/main/docs/使用指南.md) · [六篇示例论文](https://wqlttt.github.io/paper-maker/#papers)
+
+          ### 本版亮点
+
+          - **常驻 AI 助手** 在文献库、阅读器或稿件中按 `⌘L` / `Ctrl+L`。选中一段文字，润色、精简或续写，确认后写入稿件，可一步撤销。
+          - **对照阅读** 可选用 MinerU 批量解析 PDF，对照原文与排版后的正文，按需在段落下方显示译文。可导入已有解析结果。
+          - **交互回答** 在回答里调节参数、查看公式和表格。内置交互示例和写作示例可离线体验。
+          - **本地排版** 即时预览开箱可用。正式 PDF 缺少排版组件时可确认下载，或在「设置 → 写作与引用」提前准备。
+
+          ### 安装和体验
 
           - **macOS** 适用于 Apple 芯片与 macOS 15 及以上。解压后打开 Paper Maker.app。使用本地临时签名，未经 Apple 公证。
           - **Windows** 适用于 Windows 11 x64，需要 WebView2 Runtime。解压后打开 Paper Maker.exe。便携版尚未签名。
           - **体验样稿** 打开「文献库 → 导入 → 导入 AI 示例」，确认后按需从 arXiv 下载 PDF。导入全部六篇后即可使用英文排版样稿。
-          - **本地排版** 即时预览开箱可用。正式 PDF 需要另装 Tectonic 和模板资源。预览版请及时备份重要资料。
+          - **使用自己的接口** 模型和 MinerU 可选配。云端解析会上传选中的 PDF，请先确认有权上传，并备份重要资料。
 
           ### SHA-256
           NOTES

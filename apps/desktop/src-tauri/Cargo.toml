@@ -1,6 +1,6 @@
 [package]
 name = "paper-maker"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 
 [build-dependencies]
@@ -13,8 +13,14 @@ serde_json = "1"
 rusqlite = { version = "0.37", features = ["bundled"] }
 reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
 rfd = { version = "0.15", default-features = false }
+tokio = { version = "1", features = ["rt", "time"] }
 tempfile = "3"
 base64 = "0.22"
+sha2 = "0.11"
+hex = "0.4"
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+tar = { version = "0.4", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]

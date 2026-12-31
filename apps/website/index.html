@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0e1011">
-  <meta name="description" content="Paper Maker 是为 macOS 和 Windows 打造的本地文献管理与论文写作工具。在一个窗口里整理文献、阅读 PDF、插入公式、图片和表格，管理引用并预览论文版式。">
+  <meta name="description" content="Paper Maker 是为 macOS 和 Windows 打造的本地文献管理与论文写作工具。整理文献、对照翻译 PDF，让 AI 帮你改写选中的段落。插入公式、图片和表格，编号与引用自动更新。">
   <link rel="canonical" href="https://wqlttt.github.io/paper-maker/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Paper Maker · 从文献到论文，一气呵成">
   <meta property="og:url" content="https://wqlttt.github.io/paper-maker/">
-  <meta property="og:description" content="在同一个窗口阅读 PDF 和写论文。插入公式、图片、表格，正文引用和编号自动更新。">
+  <meta property="og:description" content="在同一个窗口对照阅读 PDF、按段翻译、用 AI 改写论文。插入公式、图片、表格，正文引用和编号自动更新。">
   <meta property="og:image" content="https://wqlttt.github.io/paper-maker/assets/library.webp">
   <meta property="og:image:alt" content="Paper Maker 的文献库与六篇 AI 论文">
   <meta name="twitter:card" content="summary_large_image">
@@ -27,7 +27,8 @@
       </a>
       <nav id="nav" aria-label="主导航">
         <a href="#tour">功能演示</a>
-        <a href="#writing">公式、图片与表格</a>
+        <a href="#ai">AI 写作</a>
+        <a href="#writing">公式与图表</a>
         <a href="#templates">论文模板</a>
         <a href="#faq">常见问题</a>
       </nav>
@@ -44,12 +45,12 @@
   <main id="main">
     <section class="wrap hero" aria-labelledby="hero-title">
       <div class="intro">
-        <span class="release"><i></i>桌面预览版<span class="version">v0.1.0</span></span>
+        <span class="release"><i></i>桌面预览版<span class="version">v0.2.0</span></span>
         <h1 id="hero-title">从文献到论文，<br><em>一气呵成。</em></h1>
-        <p>在一个窗口里整理文献、阅读 PDF、撰写论文。<br>插入公式、图片和表格，编号与引用自动更新。</p>
+        <p>整理文献，对照阅读 PDF，用 AI 改写段落。<br>插入公式、图片和表格，编号与引用自动更新。</p>
         <div class="actions">
           <div class="platform">
-            <a id="quick-get" class="primary" title="Apple 芯片 · macOS 15 及以上" href="../../demo/Paper-Maker-0.1.0-macOS-arm64.zip" download>
+            <a id="quick-get" class="primary" title="Apple 芯片 · macOS 15 及以上" href="../../demo/Paper-Maker-0.2.0-macOS-arm64.zip" download>
               <svg class="icon os" aria-hidden="true"><use href="#i-Apple"/></svg><span>下载 macOS 版</span>
             </a>
             <button class="platform-menu" data-download aria-label="选择下载平台" aria-haspopup="dialog">
@@ -60,7 +61,7 @@
             <svg class="icon" aria-hidden="true"><use href="#i-ArrowDownToLine"/></svg>下载桌面版
           </button>
           <button id="watch">
-            <svg class="icon" aria-hidden="true"><use href="#i-PlayCircle"/></svg>观看演示<span class="duration">01:02</span>
+            <svg class="icon" aria-hidden="true"><use href="#i-PlayCircle"/></svg>观看演示<span class="duration">01:28</span>
           </button>
         </div>
       </div>
@@ -90,32 +91,35 @@
       <h2 class="sr-only" id="tour-heading">Paper Maker 功能演示</h2>
       <div class="tour-view">
         <div class="chapters" role="group" aria-label="跳转到演示章节">
-          <button data-time="0" aria-pressed="true" aria-controls="film">
+          <button data-time="0" id="library-chapter" aria-pressed="true" aria-controls="film">
             <svg class="icon" aria-hidden="true"><use href="#i-LibraryBig"/></svg>文献管理
           </button>
-          <button data-time="4.3" aria-pressed="false" aria-controls="film">
-            <svg class="icon" aria-hidden="true"><use href="#i-BookOpen"/></svg>PDF 阅读
+          <button data-time="4.2" id="read-chapter" aria-pressed="false" aria-controls="film">
+            <svg class="icon" aria-hidden="true"><use href="#i-BookOpen"/></svg>对照翻译
           </button>
-          <button data-time="9.9" aria-pressed="false" aria-controls="film">
-            <svg class="icon" aria-hidden="true"><use href="#i-PenLine"/></svg>论文写作
+          <button data-time="10.5" id="experiment-chapter" aria-pressed="false" aria-controls="film">
+            <svg class="icon" aria-hidden="true"><use href="#i-Sparkles"/></svg>交互问答
           </button>
-          <button data-time="15.4" id="formula-chapter" aria-pressed="false" aria-controls="film">
+          <button data-time="19.9" id="ai-chapter" aria-pressed="false" aria-controls="film">
+            <svg class="icon" aria-hidden="true"><use href="#i-PenLine"/></svg>AI 写作
+          </button>
+          <button data-time="41" id="formula-chapter" aria-pressed="false" aria-controls="film">
             <svg class="icon" aria-hidden="true"><use href="#i-Radical"/></svg>插入公式
           </button>
-          <button data-time="24.6" id="image-chapter" aria-pressed="false" aria-controls="film">
+          <button data-time="50.2" id="image-chapter" aria-pressed="false" aria-controls="film">
             <svg class="icon" aria-hidden="true"><use href="#i-ImagePlus"/></svg>插入图片
           </button>
-          <button data-time="37.3" id="table-chapter" aria-pressed="false" aria-controls="film">
+          <button data-time="62.9" id="table-chapter" aria-pressed="false" aria-controls="film">
             <svg class="icon" aria-hidden="true"><use href="#i-Table2"/></svg>插入表格
           </button>
-          <button data-time="47.9" aria-pressed="false" aria-controls="film">
+          <button data-time="73.5" id="style-chapter" aria-pressed="false" aria-controls="film">
             <svg class="icon" aria-hidden="true"><use href="#i-Quote"/></svg>引用排版
           </button>
         </div>
         <div class="stage" id="stage">
           <div class="player" id="player" tabindex="0" role="group" aria-label="Paper Maker 实录播放器，空格播放或暂停，左右方向键快退或快进">
             <video id="film" controls muted playsinline preload="none" width="1920" height="1200" src="assets/tour.mp4" data-lite-src="assets/tour-mobile.mp4" poster="assets/library.webp"
-              aria-label="1 分 02 秒无声实录。查找并引用 Transformer 论文，点选公式，在两图之间插入曲线图，环形图的图号和两处正文引用从 Figure 2 变为 Figure 3，再粘贴表格数据并切换到 IEEE 会议版式。"></video>
+              aria-label="1 分 28 秒无声实录。查找 Transformer 论文，对照翻译一段原文，调节注意力权重，用 AI 精简选中的句子。点选公式，在两图之间插入曲线图，环形图的图号和两处正文引用从 Figure 2 变为 Figure 3，再粘贴表格数据并切换到 IEEE 会议版式。"></video>
             <button class="play-surface" aria-label="播放演示" tabindex="-1" hidden>
               <span><svg class="icon" aria-hidden="true"><use href="#i-Play"/></svg></span>
             </button>
@@ -124,8 +128,8 @@
                 <svg class="icon" aria-hidden="true"><use href="#i-Play"/></svg>
               </button>
               <span class="time" id="elapsed">00:00</span>
-              <input type="range" id="seek" min="0" max="62" step="0.1" value="0" aria-label="播放进度" aria-valuetext="0 秒">
-              <span class="time">01:02</span>
+              <input type="range" id="seek" min="0" max="88" step="0.1" value="0" aria-label="播放进度" aria-valuetext="0 秒">
+              <span class="time">01:28</span>
               <button id="expand" class="plain-btn" aria-label="全屏" title="全屏">
                 <svg class="icon" aria-hidden="true"><use href="#i-Maximize"/></svg>
               </button>
@@ -138,6 +142,10 @@
               </span>
             </div>
           </div>
+        </div>
+        <div class="tour-note">
+          <span>桌面端实录 · AI 回复与译文为示例</span>
+          <a href="assets/tour.mp4" target="_blank" rel="noopener">单独播放<svg class="icon" aria-hidden="true"><use href="#i-ArrowUpRight"/></svg></a>
         </div>
         <div class="reading-list" id="papers">
           <div class="papers-head">
@@ -158,6 +166,72 @@
               <li><a href="https://arxiv.org/abs/2006.11239v2" target="_blank" rel="noopener noreferrer"><b>DDPM</b><span lang="en">Denoising Diffusion Probabilistic Models</span><small>2020 ↗</small></a></li>
               <li><a href="https://arxiv.org/abs/2501.12948v2" target="_blank" rel="noopener noreferrer"><b>DeepSeek-R1</b><span lang="en">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</span><small>2025 ↗</small></a></li>
           </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="ai" class="wrap assistant" aria-labelledby="ai-title">
+      <div class="ai-intro">
+        <div class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-Sparkles"/></svg>常驻 AI 助手</div>
+        <h2 id="ai-title">从读懂一段，<br>到写好一句。</h2>
+        <p>接入自己的模型，按 <kbd>⌘L</kbd> 或 <kbd>Ctrl+L</kbd> 唤出助手。每篇文献和稿件都有独立的对话。</p>
+        <div class="ai-modes" role="group" aria-label="选择 AI 互动示例">
+          <button data-mode="write" aria-pressed="true" aria-controls="ai-write">
+            <svg class="icon" aria-hidden="true"><use href="#i-PenLine"/></svg>改写段落
+          </button>
+          <button data-mode="experiment" aria-pressed="false" aria-controls="ai-experiment">
+            <svg class="icon" aria-hidden="true"><use href="#i-Sparkles"/></svg>交互问答
+          </button>
+          <button data-mode="read" aria-pressed="false" aria-controls="ai-read">
+            <svg class="icon" aria-hidden="true"><use href="#i-BookOpen"/></svg>按段翻译
+          </button>
+        </div>
+      </div>
+      <div class="ai-demo">
+        <div class="ai-head">
+          <span>互动示例 · 不调用模型</span>
+          <button class="jump" data-jump="ai"><svg class="icon" aria-hidden="true"><use href="#i-PlayCircle"/></svg><span>看写作实录</span></button>
+        </div>
+        <div id="ai-write">
+          <article class="ai-paper" lang="en" aria-live="polite" aria-atomic="true">
+            <h3>Context in Language Models</h3>
+            <p>The Transformer learns how words relate through self-attention [1]. <mark id="ai-selection">Each token can draw information from other positions in the sequence.</mark></p>
+            <p id="ai-extra" hidden></p>
+          </article>
+          <div class="ai-commands" role="group" aria-label="选择改写方式">
+            <button data-edit="shorten" aria-pressed="true">精简</button>
+            <button data-edit="polish" aria-pressed="false">润色</button>
+            <button data-edit="continue" aria-pressed="false">续写</button>
+          </div>
+          <p id="ai-reply" lang="en" aria-live="polite">Each token attends to other positions in the sequence.</p>
+          <div class="ai-action">
+            <button class="try" id="ai-apply" aria-controls="ai-selection ai-extra">替换选区</button>
+            <span id="ai-feedback" role="status">试试把建议写入上方样稿</span>
+          </div>
+        </div>
+        <div id="ai-experiment" hidden>
+          <h3>温度会怎样改变注意力分布？</h3>
+          <p>四个词元的得分固定为 2、1、0、−1。拖动滑杆，观察 Softmax 分配的权重。</p>
+          <label for="temperature">温度 T <output id="temp-value" for="temperature">1.0</output></label>
+          <input type="range" id="temperature" min="0.2" max="2" value="1" step="0.1">
+          <div class="weights" aria-label="注意力权重" role="group" lang="en">
+            <div>Token A<span><i></i></span><b></b></div>
+            <div>Token B<span><i></i></span><b></b></div>
+            <div>Token C<span><i></i></span><b></b></div>
+            <div>Token D<span><i></i></span><b></b></div>
+          </div>
+        </div>
+        <div id="ai-read" hidden>
+          <article class="ai-paper" lang="en">
+            <h3>Self-Attention</h3>
+            <p>Each token can draw information from other positions in the sequence. The model learns which positions matter most for the task.</p>
+            <p lang="zh-CN" id="ai-translation" hidden>每个词元都可以从序列的其他位置获取信息。模型会学习哪些位置对当前任务最重要。</p>
+          </article>
+          <div class="ai-action">
+            <button class="try" id="translate" aria-expanded="false" aria-controls="ai-translation">翻译此段</button>
+            <span>译文跟在原文下方</span>
+          </div>
+          <p>对照阅读时，左侧保留 PDF，右侧显示解析后的正文。可以只翻译一段，也可以选择章节或全文。</p>
         </div>
       </div>
     </section>
@@ -289,9 +363,9 @@
           <p>只读连接本机 Zotero，或导入带附件的 RDF 文件夹。入库前可以先核对重复条目。</p>
         </article>
         <article>
-          <svg class="icon" aria-hidden="true"><use href="#i-Sparkles"/></svg>
-          <h3>用自己的 AI 读论文</h3>
-          <p>接入自己的模型，选中一段原文就能提问或翻译。也可以围绕当前页继续追问。</p>
+          <svg class="icon" aria-hidden="true"><use href="#i-BookOpen"/></svg>
+          <h3>批量解析，随时接着读</h3>
+          <p>选几篇 PDF 交给 MinerU 在后台解析。可设置每日预算、暂停队列，也能导入已有的解析结果。</p>
         </article>
       </div>
     </section>
@@ -342,11 +416,12 @@
         </details>
         <details>
           <summary>离线能写作和导出 PDF 吗？<svg class="icon" aria-hidden="true"><use href="#i-Plus"/></svg></summary>
-          <p>本地文献管理、PDF 阅读、写作和即时预览都能离线使用。生成正式 PDF 还需要在本机单独准备 Tectonic、对应的模板和字体缓存，预览版安装包不含这些排版资源。</p>
+          <p>本地文献管理、PDF 阅读、写作和即时预览都能离线使用。生成正式 PDF 还需要 Tectonic 和模板资源。首次需要时可选择「下载并继续」，也可以先用即时排版。准备好所需资源后即可在本机离线排版。</p>
         </details>
         <details>
-          <summary>AI 会把整篇论文上传吗？<svg class="icon" aria-hidden="true"><use href="#i-Plus"/></svg></summary>
-          <p>文献和稿件默认保存在本机。在设置里接入兼容 Chat Completions 的模型后，只有主动提问或翻译时，才会向你配置的接口发送选区或当前页的文字。提问时可以关闭「附带本次对话」。</p>
+          <summary>提问、翻译和解析 PDF 时会发送什么？<svg class="icon" aria-hidden="true"><use href="#i-Plus"/></svg></summary>
+          <p>文献和稿件默认保存在本机。提问或翻译时，应用会把问题、选择的原文范围和启用的对话历史发给你配置的模型。写作时可在发送前查看原文，选择「不附原文」或仅本次附带「本篇稿件」。对话历史可以在设置里关闭。</p>
+          <p>确认使用 MinerU 云端解析时，所选 PDF 会上传到 MinerU。你也可以连接自托管服务，或直接导入本机已有的 Markdown、JSON 或 ZIP。</p>
         </details>
       </div>
     </section>
@@ -374,20 +449,20 @@
       <button class="plain-btn close" aria-label="关闭下载窗口" autofocus>
         <svg class="icon" aria-hidden="true"><use href="#i-X"/></svg>
       </button>
-      <div class="release"><i></i>桌面预览版<span class="version">v0.1.0</span></div>
+      <div class="release"><i></i>桌面预览版<span class="version">v0.2.0</span></div>
       <h2 id="download-title">下载 Paper Maker</h2>
-      <a id="mac" class="package" href="../../demo/Paper-Maker-0.1.0-macOS-arm64.zip" download>
+      <a id="mac" class="package" href="../../demo/Paper-Maker-0.2.0-macOS-arm64.zip" download>
         <svg class="icon os" aria-hidden="true"><use href="#i-Apple"/></svg>
         <span><b>macOS</b><small>Apple 芯片 · macOS 15 及以上</small></span>
         <svg class="icon" aria-hidden="true"><use href="#i-ArrowDownToLine"/></svg>
       </a>
-      <a id="win" class="package" href="../../demo/Paper-Maker-0.1.0-Windows-x64.zip" download>
+      <a id="win" class="package" href="../../demo/Paper-Maker-0.2.0-Windows-x64.zip" download>
         <svg class="icon os" aria-hidden="true"><use href="#i-Windows"/></svg>
         <span><b>Windows</b><small>Windows 11 · x64 · 需要 WebView2</small></span>
         <svg class="icon" aria-hidden="true"><use href="#i-ArrowDownToLine"/></svg>
       </a>
-      <p>macOS 版使用本地签名，未经 Apple 公证。Windows 便携版尚未签名。两端都内置 6 篇 AI 论文题录，原文按需下载。正式 PDF 编译需要另装 Tectonic。</p>
-      <a class="release-info" href="https://github.com/wqlttt/paper-maker/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">查看发布说明与 SHA-256 校验值 ↗</a>
+      <p>macOS 版使用本地签名，未经 Apple 公证。Windows 便携版尚未签名。两端都内置 6 篇 AI 论文题录，原文按需下载。正式 PDF 排版组件单独下载。</p>
+      <a class="release-info" href="https://github.com/wqlttt/paper-maker/releases/tag/v0.2.0" target="_blank" rel="noopener noreferrer">查看发布说明与 SHA-256 校验值 ↗</a>
     </div>
   </dialog>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" width="0" height="0" aria-hidden="true">

@@ -61,7 +61,7 @@ if (quickGet && /^win/i.test(platform) && !mobile) {
   $('.platform').hidden = true
 }
 
-// The seven chapters share a single, on-demand recording.
+// Every chapter shares one on-demand recording.
 const film = $('#film')
 const player = $('#player')
 const play = $('#play')
@@ -314,6 +314,81 @@ for (const button of $$('[data-jump]')) {
     chapter.focus({preventScroll:true})
   })
 }
+
+// Local examples mirror the recording. No model request or visitor input is needed.
+const aiJump = $('.ai-head .jump')
+const demos = {
+  write: ['ai', '看写作实录'],
+  experiment: ['experiment', '看问答实录'],
+  read: ['read', '看翻译实录']
+}
+for (const mode of $$('[data-mode]')) {
+  mode.addEventListener('click', () => {
+    for (const button of $$('[data-mode]')) {
+      button.setAttribute('aria-pressed', String(button === mode))
+      $('#' + button.getAttribute('aria-controls')).hidden = button !== mode
+    }
+    const [chapter, title] = demos[mode.dataset.mode]
+    aiJump.dataset.jump = chapter
+    aiJump.querySelector('span').textContent = title
+  })
+}
+const selectedText = $('#ai-selection')
+const originalText = selectedText.textContent
+const extra = $('#ai-extra')
+const reply = $('#ai-reply')
+const applyEdit = $('#ai-apply')
+const suggestions = {
+  shorten: reply.textContent,
+  polish: 'Each token can incorporate information from other positions in the sequence.',
+  continue: 'Attention weights determine how much each position contributes to the resulting representation.'
+}
+let edit = 'shorten'
+let applied = false
+function previewEdit(accept) {
+  applied = accept
+  const append = edit === 'continue'
+  const suggestion = suggestions[edit]
+  selectedText.textContent = applied && !append ? suggestion : originalText
+  selectedText.classList.toggle('accepted', applied)
+  extra.hidden = !(applied && append)
+  extra.textContent = extra.hidden ? '' : suggestion
+  reply.textContent = suggestion
+  applyEdit.textContent = applied ? '撤销' : append ? '插入下方' : '替换选区'
+  applyEdit.classList.toggle('undo', applied)
+  $('#ai-feedback').textContent = applied ? (append ? '已在下方插入新段落' : '已替换样稿中的选句') : '试试把建议写入上方样稿'
+}
+for (const button of $$('[data-edit]')) {
+  button.addEventListener('click', () => {
+    if (edit === button.dataset.edit) return
+    edit = button.dataset.edit
+    for (const option of $$('[data-edit]')) option.setAttribute('aria-pressed', String(option === button))
+    previewEdit(false)
+  })
+}
+applyEdit.addEventListener('click', () => previewEdit(!applied))
+const temperature = $('#temperature')
+function showWeights() {
+  const value = temperature.valueAsNumber
+  $('#temp-value').value = value.toFixed(1)
+  const scores = [2, 1, 0, -1].map(score => Math.exp(score / value))
+  const total = scores.reduce((sum, score) => sum + score)
+  const weights = scores.map(score => (score / total * 100).toFixed(1) + '%')
+  $$('.weights div').forEach((row, i) => {
+    row.querySelector('i').style.width = weights[i]
+    row.querySelector('b').textContent = weights[i]
+  })
+  temperature.setAttribute('aria-valuetext', value.toFixed(1) + '，最高权重 ' + weights[0])
+}
+temperature.addEventListener('input', showWeights)
+showWeights()
+const translate = $('#translate')
+const translation = $('#ai-translation')
+translate.addEventListener('click', () => {
+  translation.hidden = !translation.hidden
+  translate.textContent = translation.hidden ? '显示译文' : '收起译文'
+  translate.setAttribute('aria-expanded', String(!translation.hidden))
+})
 
 // The thumbnails and the linked PDFs come from the same set of compiled samples.
 const samples = $$('.choices button')

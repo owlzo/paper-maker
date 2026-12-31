@@ -13,6 +13,18 @@ test('preview and export can share a render and the most recent PDF', async () =
   assert.equal(calls, 1)
 })
 
+test('a failed preview can be recompiled without evicting a newer proof', async () => {
+  let calls = 0
+  const render = createTypesetter(async () => new Uint8Array([++calls]))
+  const bad = await render('draft')
+  render.discard(bad)
+  const replacement = await render('draft')
+  assert.notEqual(replacement, bad)
+  render.discard(bad)
+  assert.equal(await render('draft'), replacement)
+  assert.equal(calls, 2)
+})
+
 test('queue skips stale edits while another paper is compiling and recovers from errors', async () => {
   const calls = []
   const first = Promise.withResolvers()

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { connectionError, defaults, messagesFor, preferenceKey, preferencesFrom, readPreferences, validBase } from '../src/preferences.ts'
+import { connectionError, defaults, messagesFor, mineruConnectionError, mineruTokenError, preferenceKey, preferencesFrom, readPreferences, validBase } from '../src/preferences.ts'
 
 function memory(initial = {}) {
   const data = new Map(Object.entries(initial))
@@ -111,4 +111,43 @@ test('no credential commands run if preference storage fails', async () => {
   await assert.rejects(settings.savePreferences({...model,auth:'system'}, 'fixture-only'), /存储空间/)
   assert.deepEqual(settings.preferences.value,defaults)
   assert.equal(settings.activeModel.value,null)
+})
+
+test('MinerU flags copied key pairs, masked tokens and URLs before sending or saving', () => {
+  for (const raw of [
+    'Access Key: fixture', 'Secret Key: fixture', 'Access Key ID：fixture',
+    'access_key_id=fixture', 'Secret Access Key: fixture', 'AK: fixture\nSK: another',
+    '{"accessKey":"fixture","secretKey":"another"}',
+  ]) {
+    const message = mineruTokenError('cloud', raw)
+    assert.match(message, /AK\/SK/)
+    assert.ok(!message.includes('fixture'))
+    assert.equal(mineruTokenError('local', raw), '')
+  }
+  assert.match(mineruTokenError('cloud','abc••••def'), /截断/)
+  assert.match(mineruTokenError('cloud','https://mineru.net/apiManage/docs'), /地址/)
+  for (const value of ['', 'opaqueToken', 'sk-test_only', 'Bearer abc.def.ghi', 'Authorization: Bearer example']) {
+    assert.equal(mineruTokenError('cloud', value), '')
+  }
+})
+
+test('MinerU cloud and local preferences validate endpoints and isolate credentials', async () => {
+  assert.equal(mineruConnectionError('cloud', 'https://mineru.net'), '')
+  assert.equal(mineruConnectionError('local', 'http://127.0.0.1:8000'), '')
+  assert.notEqual(mineruConnectionError('cloud', 'http://remote.example'), '')
+  assert.equal(preferencesFrom({
+    mineruProvider: 'local', mineruBase: 'http://127.0.0.1:8000', mineruAuth: 'none',
+    mineruLanguage: 'ch', mineruFormula: false, mineruTable: true, mineruOcr: true, bilingualLayout: 'stack',
+  }).mineruOcr, true)
+  assert.equal(preferencesFrom({ mineruLanguage: 'invalid' }).mineruLanguage, 'auto')
+
+  const storage = memory()
+  const calls = []
+  const settings = await session(storage, (cmd, args) => { calls.push({ cmd, ...args }) })
+  const cloudPrefs = { ...defaults, mineruProvider: 'cloud', mineruBase: 'https://mineru.net', mineruModel: 'vlm', mineruAuth: 'system' }
+  await settings.savePreferences(cloudPrefs, '', 'mineru-secret-token')
+  assert.deepEqual(calls.at(-1), { cmd: 'save_mineru_key', base: 'https://mineru.net', provider: 'cloud', key: 'mineru-secret-token' })
+  assert.equal(settings.activeMinerU.value?.useStoredKey, true)
+  assert.equal(settings.activeMinerU.value?.key, '')
+  assert.equal(JSON.parse(storage.getItem(preferenceKey)).mineruKey, undefined)
 })

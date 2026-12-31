@@ -45,8 +45,8 @@
   text-align: left;
   font-weight: 460;
 }
-.pm-settings nav button:nth-child(3), .pm-settings nav button:nth-child(6) { margin-top: 19px; position: relative }
-.pm-settings nav button:nth-child(3)::before, .pm-settings nav button:nth-child(6)::before {
+.pm-settings nav button:nth-child(4), .pm-settings nav button:nth-child(7) { margin-top: 19px; position: relative }
+.pm-settings nav button:nth-child(4)::before, .pm-settings nav button:nth-child(7)::before {
   content: ""; height: 1px; position: absolute; left: 11px; right: 11px; top: -10px; background: #303335;
 }
 .pm-settings nav button:hover { background: var(--hover) }
@@ -92,7 +92,24 @@
 .pm-settings :is(input,select):disabled { opacity: .58 }
 .pm-settings .key-label { display: flex; align-items: center; justify-content: space-between }
 .pm-settings .secret-input { position: relative }
-.pm-settings #pm-key { padding-right: 43px }
+.pm-settings :is(#pm-key, #pm-mineru-key) { padding-right: 43px }
+.pm-settings .token-portal, .pm-settings .token-portal a, .pm-settings .token-portal button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.pm-settings .token-portal { margin: 3px 0 6px; justify-content: space-between }
+.pm-settings .token-portal a { min-width: 0; padding-block: 3px; color: var(--lime); text-decoration: none }
+.pm-settings .token-portal a:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px }
+.pm-settings .token-url { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text }
+.pm-settings .token-portal a:hover .token-url { text-decoration: underline; text-underline-offset: 3px }
+.pm-settings .token-portal button { flex: none; justify-content: center; min-width: 78px; padding-block: 4px }
+.pm-settings .token-portal svg { width: 14px; height: 14px }
+.pm-settings #pm-mineru-key[aria-invalid=true] { border-color: #f29692 }
+.pm-settings #pm-token-help.token-warning { color: #ffb8a4 }
 .pm-settings .secret-input button { position: absolute; right: 4px; top: 3px; color: var(--muted) }
 .pm-settings .secret-input svg { width: 17px; height: 17px }
 .pm-settings .remember, .pm-settings .credential { display: flex; align-items: center; gap: 7px; margin: 10px 0 0; font-size: 13px; line-height: 20px; font-weight: 400; color: #c5cacc }
@@ -144,6 +161,10 @@
 .pm-settings .fit-options label { position: relative; cursor: pointer; padding: 13px; border: 1px solid #41474a; border-radius: 8px; background: #181b1c; text-align: center; font-size: 13px }
 .pm-settings .fit-options label:has(:checked) { border-color: #9aba36; background: #c2ee320b; color: var(--lime) }
 .pm-settings .fit-options label:has(:focus-visible) { outline: 2px solid var(--lime); outline-offset: 2px }
+.pm-settings .mineru-providers { margin-bottom: 18px }
+.pm-settings .mineru-providers label { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px }
+.pm-settings .mineru-providers strong { font-size: 13.5px; font-weight: 560 }
+.pm-settings .setting-select.full-width { width: 100%; margin-top: 7px }
 .pm-settings .fit-options input { position: absolute; opacity: 0; width: 1px; height: 1px }
 .pm-settings .fit-check { position: absolute; top: 10px; right: 10px; width: 15px; height: 15px }
 .pm-settings .fit-demo { display: grid; place-items: center; position: relative; margin: 4px auto 10px; width: 92px; height: 60px; border-radius: 5px; background: #303436; overflow: hidden }
@@ -151,14 +172,16 @@
 .pm-settings .fit-demo.full i { width: 37px; height: 50px; margin: 0 }
 .pm-settings .fit-demo svg { position: absolute; top: 22px; color: #454b4e; width: 21px; height: 21px }
 .pm-settings .fit-demo.full svg { top: 21px; width: 18px; height: 18px }
-.pm-settings .writing-defaults { display: grid; grid-template-columns: minmax(0,1fr) 130px; gap: 24px; margin-bottom: 18px }
+.pm-settings .settings-panel:has(.writing-defaults) { padding-bottom: 6px }
+.pm-settings .writing-defaults { display: grid; grid-template-columns: minmax(0,1fr) 130px; gap: 24px; margin-bottom: 14px }
 .pm-settings .writing-defaults label { display: block; margin-bottom: 14px }
 .pm-settings .writing-defaults label:last-child { margin: 0 }
 .pm-settings .writing-defaults .setting-select { margin-top: 7px; width: 100% }
 .pm-settings .writing-defaults figure { display: grid; justify-items: center; align-content: center; background: #161819; border: 1px solid var(--line); border-radius: 6px; gap: 5px }
 .pm-settings .writing-defaults figcaption { color: var(--muted); font-size: 12px }
 .pm-settings .writing-defaults img { width: 74px; height: 102px; object-fit: contain }
-.pm-settings .writing-defaults ~ .option-row { min-height: 69px; padding: 14px 0 }
+.pm-settings .writing-defaults ~ .option-row { min-height: 60px; padding: 8px 0 }
+.pm-settings .writing-defaults ~ .option-row small { margin-top: 2px; line-height: 1.45 }
 .pm-settings .storage-stats { display: flex; padding: 23px 0; margin-bottom: 30px; border-block: 1px solid var(--line); color: var(--muted); font-size: 13px }
 .pm-settings .storage-stats > div { flex: 1; padding-left: 17px; border-left: 1px solid var(--line) }
 .pm-settings .storage-stats > div:first-child { padding-left: 0; border-left: 0 }
@@ -186,7 +209,9 @@
   .pm-settings p.description { margin-bottom: 13px }
   .pm-settings .model-field + .model-field { margin-top: 12px }
   .pm-settings .test-row { margin-top: 12px; padding-top: 12px }
-  .pm-settings .writing-defaults ~ .option-row { min-height: 60px; padding-block: 9px }
+  .pm-settings .writing-defaults { margin-bottom: 10px }
+  .pm-settings .writing-defaults label { margin-bottom: 9px }
+  .pm-settings .writing-defaults ~ .option-row { min-height: 54px; padding-block: 6px }
 }
 @media (max-width: 810px) {
   .pm-settings { --pad: 22px }

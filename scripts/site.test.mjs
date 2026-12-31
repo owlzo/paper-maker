@@ -12,18 +12,28 @@ const release = 'https://github.com/wqlttt/paper-maker/releases/'
 const hrefs = Array.from(html.matchAll(/(?:href|src|poster)="([^"]+)"/g), m => m[1])
 
 test('the page loads the matching script and styles and leaves the video on demand', () => {
-  for (const name of ['styles.css','site.js']) {
-    const revision = createHash('sha256').update(read(name)).digest('hex').slice(0,12)
-    assert.ok(hrefs.includes(name + '?v=' + revision))
+  for (const name of ['styles.css','site.js','assets/tour.mp4','assets/tour-mobile.mp4','assets/library.webp']) {
+    const revision = createHash('sha256').update(readFileSync(new URL(name,root))).digest('hex').slice(0,12)
+    assert.ok(hrefs.includes(name + '?v=' + revision),name)
+    assert.ok(!hrefs.includes(name),name)
   }
   new Script(read('site.js'), {filename:'site.js'})
   assert.match(html, /<video [^>]*preload="none"/)
   assert.ok(html.includes('id="retry-video"'))
-  assert.ok(hrefs.includes('assets/tour.mp4'))
-  assert.ok(html.includes('data-lite-src="assets/tour-mobile.mp4"'))
+  assert.match(html, /data-lite-src="assets\/tour-mobile\.mp4\?v=[a-f0-9]{12}"/)
+  assert.match(html, /id="seek" min="0" max="88"/)
+  assert.equal(html.match(/01:28/g).length,2)
+  assert.deepEqual(Array.from(html.matchAll(/data-time="([^"]+)"/g), m=>Number(m[1])),[0,4.2,10.5,19.9,41,50.2,62.9,73.5])
+  for (const [,target] of html.matchAll(/data-jump="([^"]+)"/g)) {
+    assert.ok(html.includes('id="'+target+'-chapter"'))
+  }
   const mobile = readFileSync(new URL('assets/tour-mobile.mp4',root))
-  assert.equal(mobile.subarray(4,8).toString(),'ftyp')
-  assert.ok(mobile.length < readFileSync(new URL('assets/tour.mp4',root)).length / 3)
+  const desktop = readFileSync(new URL('assets/tour.mp4',root))
+  assert.ok(mobile.length < desktop.length / 3)
+  for (const video of [desktop,mobile]) {
+    assert.equal(video.subarray(4,8).toString(),'ftyp')
+    assert.ok(video.indexOf('moov') > 0 && video.indexOf('moov') < video.indexOf('mdat'))
+  }
 })
 
 test('website works from a project subdirectory and contains no private downloads', () => {
@@ -40,8 +50,9 @@ test('website works from a project subdirectory and contains no private download
   assert.ok(!files.some(f=>/\.zip$|(?:^|\/)\.|README|sqlite|\.env|\.key$|\.lock$/i.test(f)))
   assert.equal(files.filter(f=>f.endsWith('.pdf')).length,8)
   assert.equal(new Set(html.match(/data-template="[^"]+"/g)).size,8)
-  assert.equal(html.match(/data-time="/g).length,7)
-  assert.equal(readFileSync(new URL('assets/tour.mp4',root)).subarray(4,8).toString(),'ftyp')
+  for (const [,targets] of html.matchAll(/aria-controls="([^"]+)"/g)) {
+    for (const id of targets.split(' ')) assert.ok(ids.includes(id),id)
+  }
 })
 
 test('only online releases have download buttons', () => {

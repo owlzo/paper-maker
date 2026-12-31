@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Check, ChevronDown, Folder, Quote, X } from 'lucide-vue-next'
+import { Check, ChevronDown, Folder, Quote, Sparkles, X } from 'lucide-vue-next'
 import { preferences } from './settings'
 import { groups, savedStyle, styleIds, styles, type Style } from './citations'
 import { layouts, savedTemplate, templateIds, type Template } from './paper'
@@ -11,6 +11,7 @@ const props = defineProps<{
   suggestedName: string
   error: string
   citing?: string
+  writingReply?: boolean
 }>()
 const emit = defineEmits<{
   cancel: []
@@ -55,6 +56,7 @@ function submit() {
         <button class="ico" type="button" aria-label="关闭" @click="emit('cancel')"><X/></button>
       </header>
       <section>
+        <p v-if="writingReply" class="citation"><Sparkles/>创建后将这条 AI 回答插入正文</p>
         <p v-if="citing" class="citation"><Quote/><span :title="citing">创建后插入引用「{{ citing }}」</span></p>
         <label class="formrow">论文名称
           <input ref="nameField" v-model="name" autofocus required class="field" placeholder="输入论文名称" autocomplete="off"/>

@@ -1,0 +1,409 @@
+{
+  "info": {
+    "name": "Attention and Context",
+    "id": "draft:demo-context",
+    "project": "AI 论文",
+    "created": 1798588800000,
+    "deleted": false
+  },
+  "draft": {
+    "title": "Attention and Context in Neural Models",
+    "style": "ieee",
+    "template": "plain",
+    "front": {
+      "authors": "Paper Maker",
+      "affiliation": "Machine Learning Reading Group",
+      "abstract": "We examine how attention, retrieval, and feedback shape the evidence available to neural language models.",
+      "keywords": "self-attention, retrieval, language models"
+    },
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Context in Language Models"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "The Transformer learns how words relate through self-attention . Each token can draw information from other positions in the sequence."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "We use "
+            },
+            {
+              "type": "crossReference",
+              "attrs": {
+                "target": "00000000000000000000000000000001"
+              }
+            },
+            {
+              "type": "text",
+              "text": " to normalize scores. "
+            },
+            {
+              "type": "crossReference",
+              "attrs": {
+                "target": "00000000000000000000000000000003"
+              }
+            },
+            {
+              "type": "text",
+              "text": " lists the evaluation tasks."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "attrs": {
+            "uid": "00000000000000000000000000000001",
+            "value": "[\"A(Q,K,V)=softmax\",[\"group\",[\"\",[\"frac\",[\"Q\",[\"sup\",[\"K\"],[\"T\"]],\"\"],[\"\",[\"sqrt\",[\"\",[\"sub\",[\"d\"],[\"k\"]],\"\"]],\"\"]],\"\"]],\"V\"]"
+          }
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "crossReference",
+              "attrs": {
+                "target": "00000000000000000000000000000004"
+              }
+            },
+            {
+              "type": "text",
+              "text": " shows the raw scores. "
+            },
+            {
+              "type": "crossReference",
+              "attrs": {
+                "target": "00000000000000000000000000000002"
+              }
+            },
+            {
+              "type": "text",
+              "text": " shows the resulting attention weights."
+            }
+          ]
+        },
+        {
+          "type": "figure",
+          "attrs": {
+            "uid": "00000000000000000000000000000004",
+            "asset": "00000000000000000000000000000004.png",
+            "caption": "Raw scores.",
+            "width": 50
+          }
+        },
+        {
+          "type": "figure",
+          "attrs": {
+            "uid": "00000000000000000000000000000002",
+            "asset": "00000000000000000000000000000002.png",
+            "caption": "Attention weights.",
+            "width": 50
+          }
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "The weights in "
+            },
+            {
+              "type": "crossReference",
+              "attrs": {
+                "target": "00000000000000000000000000000002"
+              }
+            },
+            {
+              "type": "text",
+              "text": " sum to one."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "BERT "
+            },
+            {
+              "type": "citation",
+              "attrs": {
+                "id": "arxiv-1810.04805",
+                "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+                "author": "Jacob Devlin; Ming-Wei Chang; Kenton Lee; Kristina Toutanova",
+                "year": "2018",
+                "arxiv": "1810.04805v2",
+                "source": "https://arxiv.org/abs/1810.04805v2"
+              }
+            },
+            {
+              "type": "text",
+              "text": " uses a masked language modeling objective to train a bidirectional encoder. A useful reading exercise is to mask the word “bank” and then remove the phrase about boats. Comparing the resulting predictions helps isolate the contribution of the right context. A change in the prediction would still leave open which internal features carried the relevant information."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Some questions require information beyond the input sentence. A reader might ask how many examples a study used for training. The answer may appear only in a table in the appendix. Retrieval-augmented generation "
+            },
+            {
+              "type": "citation",
+              "attrs": {
+                "id": "arxiv-2005.11401",
+                "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+                "author": "Patrick Lewis; Ethan Perez; Aleksandra Piktus; Fabio Petroni; Vladimir Karpukhin; Naman Goyal; Heinrich Küttler; Mike Lewis; Wen-tau Yih; Tim Rocktäschel; Sebastian Riedel; Douwe Kiela",
+                "year": "2020",
+                "arxiv": "2005.11401v4",
+                "source": "https://arxiv.org/abs/2005.11401v4"
+              }
+            },
+            {
+              "type": "text",
+              "text": " gives the generator access to passages from an external collection."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "This design suggests a simple diagnostic. First check whether any retrieved passage contains the correct count. Then check whether the answer attributes that count to the right split. A passage that reports both training and validation sizes can expose an error even when retrieval succeeds."
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Learning from Images"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Residual networks "
+            },
+            {
+              "type": "citation",
+              "attrs": {
+                "id": "arxiv-1512.03385",
+                "title": "Deep Residual Learning for Image Recognition",
+                "author": "Kaiming He; Xiangyu Zhang; Shaoqing Ren; Jian Sun",
+                "year": "2015",
+                "arxiv": "1512.03385v1",
+                "source": "https://arxiv.org/abs/1512.03385v1"
+              }
+            },
+            {
+              "type": "text",
+              "text": " provide a second example of how architecture affects the flow of information. A residual block adds a learned correction to the signal carried by a shortcut. When the dimensions match, the shortcut can carry the input directly to the next block. The original experiments compare training errors across networks of different depths."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Denoising diffusion probabilistic models "
+            },
+            {
+              "type": "citation",
+              "attrs": {
+                "id": "arxiv-2006.11239",
+                "title": "Denoising Diffusion Probabilistic Models",
+                "author": "Jonathan Ho; Ajay Jain; Pieter Abbeel",
+                "year": "2020",
+                "arxiv": "2006.11239v2",
+                "source": "https://arxiv.org/abs/2006.11239v2"
+              }
+            },
+            {
+              "type": "text",
+              "text": " use a sequence of noisy images to define a generative task. The forward process gradually obscures the image with noise. During training, a model sees a corrupted image and a time step and learns to estimate the noise. At sampling time, repeated reverse steps turn an initial draw of noise into an image."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Consider a photograph of a bird on a branch. A classifier can earn credit for identifying the species while ignoring much of the background. A generative model must also account for variation in the pose, the lighting, and the surrounding scene. A single convincing sample tells us little about how often the model reproduces the same pose."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "The choice of evaluation follows from this difference. Classification experiments can count incorrect labels on a held-out set. A study of image generation also needs to examine variation across samples. Keeping the sampling procedure fixed makes comparisons across model checkpoints easier to interpret."
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Feedback for Reasoning"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "DeepSeek-R1 "
+            },
+            {
+              "type": "citation",
+              "attrs": {
+                "id": "arxiv-2501.12948",
+                "title": "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning",
+                "author": "DeepSeek-AI",
+                "year": "2025",
+                "arxiv": "2501.12948v2",
+                "source": "https://arxiv.org/abs/2501.12948v2"
+              }
+            },
+            {
+              "type": "text",
+              "text": " examines how reinforcement learning can shape reasoning behavior. For a problem with a verifiable numerical answer, a program can supply a reward by checking the final result. That reward alone provides limited evidence about the validity of each intermediate step."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Suppose two systems solve the same set of arithmetic problems. One generates a single response per question. The other generates several responses and selects the most frequent answer. A comparison of their final scores should report the number of attempts and the budget available to each system. Otherwise the effect of extra sampling is difficult to separate from the effect of training."
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Tracing Claims to Evidence"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "We compare the inputs and evaluation criteria for three tasks in "
+            },
+            {
+              "type": "crossReference",
+              "attrs": {
+                "target": "00000000000000000000000000000003"
+              }
+            },
+            {
+              "type": "text",
+              "text": ". The distinction becomes useful when a diagram and an experiment appear to support the same claim."
+            }
+          ]
+        },
+        {
+          "type": "dataTable",
+          "attrs": {
+            "uid": "00000000000000000000000000000003",
+            "caption": "Evidence available for each task.",
+            "cells": [
+              [
+                "Task",
+                "Input",
+                "Evaluation"
+              ],
+              [
+                "Retrieval",
+                "Query",
+                "Passage recall"
+              ],
+              [
+                "Classification",
+                "Image",
+                "Label accuracy"
+              ],
+              [
+                "Reasoning",
+                "Problem",
+                "Answer check"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "For example, the Transformer architecture diagram "
+            },
+            {
+              "type": "citation",
+              "attrs": {
+                "id": "arxiv-1706.03762",
+                "title": "Attention Is All You Need",
+                "author": "Ashish Vaswani; Noam Shazeer; Niki Parmar; Jakob Uszkoreit; Llion Jones; Aidan N. Gomez; Łukasz Kaiser; Illia Polosukhin",
+                "year": "2017",
+                "arxiv": "1706.03762v7",
+                "source": "https://arxiv.org/abs/1706.03762v7"
+              }
+            },
+            {
+              "type": "text",
+              "text": " shows a path by which information can travel between positions. To assess how a particular architectural choice affects translation quality, we turn to the ablation results and check which settings changed between runs. Reading the two together connects a proposed mechanism to a testable prediction."
+            }
+          ]
+        }
+      ]
+    },
+    "cursor": 92
+  }
+}

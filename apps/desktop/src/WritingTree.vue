@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
+import type { WriteRequest } from './assistantWriting'
 import {
   BookOpenText, Check, ChevronDown, ChevronRight, Copy, Ellipsis, FilePenLine, Folder,
   FolderInput, FolderPlus, PencilLine, Plus, Quote, RotateCcw, Search, Star, Trash2, Upload, X,
@@ -19,6 +20,7 @@ const emit = defineEmits<{
   importFiles: [folder: string]
   editRecord: [item: Entry]
   showFolder: [folder: string]
+  write: [id: string, request: WriteRequest]
 }>()
 const lib = useLibrary()
 const expanded = ref(true)
@@ -45,7 +47,8 @@ function toggle(project: string) {
 const selected = ref<DraftInfo>()
 const menu = ref<InstanceType<typeof ContextMenu>>()
 const panel = ref<HTMLDialogElement>()
-const mode = ref<'rename'|'move'|'trash'|'cite'>('rename')
+const mode = ref<'rename'|'move'|'trash'|'cite'|'write'>('rename')
+const reply = shallowRef<WriteRequest>()
 const nameField = ref<HTMLInputElement>()
 const name = ref('')
 const project = ref('')
@@ -71,8 +74,9 @@ const destinations = computed(() => {
 function showError(e: unknown) {
   return e instanceof Error ? e.message : '未能保存，请检查存储空间'
 }
-function newPaper(source = '', folder?: string) {
+function newPaper(source = '', folder?: string, request?: WriteRequest) {
   panel.value?.close()
+  reply.value = request
   error.value = ''
   citation.value = source
   initialProject.value = folder || work.value?.project || lib.activeDraft?.project || '未分类'
@@ -88,8 +92,10 @@ watch(() => lib.activeDraft?.id, id => {
   if (id && lib.activeDraft) reveal(lib.activeDraft.project)
 })
 function open(id: string) {
-  if (citation.value) lib.cite(citation.value, id)
+  if (reply.value) emit('write',id,reply.value)
+  else if (citation.value) lib.cite(citation.value, id)
   else lib.open(id)
+  reply.value = undefined
   citation.value = ''
   panel.value?.close()
 }
@@ -139,7 +145,7 @@ function showMenu(event: MenuEvent, paper: DraftInfo) {
 function prompt(action: typeof mode.value) {
   mode.value = action
   error.value = ''
-  name.value = action === 'cite' ? '' : selected.value!.name
+  name.value = action === 'cite' || action === 'write' ? '' : selected.value!.name
   project.value = selected.value?.project || '未分类'
   nextTick(() => {
     panel.value?.showModal()
@@ -169,12 +175,20 @@ function restore(id: string) {
   } catch (e) { lib.notify(showError(e)) }
 }
 function cite(source: string) {
+  reply.value = undefined
   if (!lib.drafts.length) return newPaper(source)
   if (lib.drafts.length === 1) return lib.cite(source, lib.drafts[0].id)
   citation.value = source
   prompt('cite')
 }
-defineExpose({ newPaper, cite, showTreeMenu })
+function writeToPaper(request: WriteRequest) {
+  if (!lib.drafts.length) return newPaper('', undefined, request)
+  if (lib.drafts.length === 1) return emit('write',lib.drafts[0].id,request)
+  citation.value = ''
+  reply.value = request
+  prompt('write')
+}
+defineExpose({ newPaper, cite, showTreeMenu, writeToPaper })
 </script>
 
 <template>
@@ -227,13 +241,13 @@ defineExpose({ newPaper, cite, showTreeMenu })
   </section>
   <ContextMenu ref="menu" label="文件操作"/>
   <NewPaper v-if="creating" :projects="lib.projects" :initial-project="initialProject" :suggested-name="suggested"
-    :error="error" :citing="work?.title || work?.name" @cancel="creating = false; citation = ''" @create="create" @contextmenu.stop/>
+    :error="error" :citing="work?.title || work?.name" :writing-reply="!!reply" @cancel="creating = false; citation = ''; reply = undefined" @create="create" @contextmenu.stop/>
   <dialog ref="panel" class="modal paper-panel" @click.self="panel?.close()" @keydown.stop @contextmenu.stop>
     <div class="inside">
       <button type="button" class="ico dismiss" aria-label="关闭" @click="panel?.close()"><X/></button>
-      <template v-if="mode === 'cite'">
-        <h2>引用到论文</h2>
-        <p class="reference">{{ work?.title || work?.name }}</p>
+      <template v-if="mode === 'cite' || mode === 'write'">
+        <h2>{{ mode === 'write' ? '写入论文' : '引用到论文' }}</h2>
+        <p class="reference">{{ mode === 'write' ? '将这条回答追加到所选论文的正文末尾。' : work?.title || work?.name }}</p>
         <label class="field search-field"><Search/><input ref="nameField" v-model="name" placeholder="搜索论文或文件夹"
           @keydown.enter.prevent="!$event.isComposing && destinations[0] && open(destinations[0].id)"></label>
         <div class="hits">
@@ -243,7 +257,7 @@ defineExpose({ newPaper, cite, showTreeMenu })
           </button>
           <p v-if="!destinations.length" class="hint">没有匹配的论文</p>
         </div>
-        <button class="start create-link" @click="newPaper(citation)"><Plus/>新建论文并引用</button>
+        <button class="start create-link" @click="newPaper(citation, undefined, reply)"><Plus/>{{ mode === 'write' ? '新建论文并写入' : '新建论文并引用' }}</button>
       </template>
       <form v-else-if="selected" @submit.prevent="submit">
         <h2>{{ mode === 'rename' ? '重命名论文' : mode === 'move' ? '移动论文' : '删除论文' }}</h2>

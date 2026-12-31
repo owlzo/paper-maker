@@ -4,11 +4,12 @@
 
 <h1 align="center">Paper Maker</h1>
 
-<p align="center">在同一个窗口整理文献、阅读 PDF、写论文和管理引用。</p>
+<p align="center">在同一个窗口整理文献、对照阅读 PDF、用 AI 辅助写作和管理引用。</p>
 
 <p align="center">
   <a href="https://wqlttt.github.io/paper-maker/">官网</a> ·
-  <a href="https://wqlttt.github.io/paper-maker/#tour">62 秒实录</a> ·
+  <a href="https://wqlttt.github.io/paper-maker/#tour">88 秒实录</a> ·
+  <a href="https://wqlttt.github.io/paper-maker/#ai">试试 AI 写作</a> ·
   <a href="https://wqlttt.github.io/paper-maker/#writing">试试自动改号</a> ·
   <a href="https://github.com/wqlttt/paper-maker/releases">下载预览版</a> ·
   <a href="docs/使用指南.md">使用指南</a>
@@ -23,8 +24,8 @@
 
 | 平台 | 系统要求 | 使用方法 |
 | --- | --- | --- |
-| [macOS 预览版](https://github.com/wqlttt/paper-maker/releases/download/v0.1.0/Paper-Maker-0.1.0-macOS-arm64.zip) | Apple 芯片，macOS 15 及以上 | 解压后打开 Paper Maker.app。本地签名，未经 Apple 公证 |
-| [Windows 预览版](https://github.com/wqlttt/paper-maker/releases/download/v0.1.0/Paper-Maker-0.1.0-Windows-x64.zip) | Windows 11 x64，需 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | 解压后运行 Paper Maker.exe。便携版尚未签名 |
+| [macOS 预览版](https://github.com/wqlttt/paper-maker/releases/download/v0.2.0/Paper-Maker-0.2.0-macOS-arm64.zip) | Apple 芯片，macOS 15 及以上 | 解压后打开 Paper Maker.app。本地签名，未经 Apple 公证 |
+| [Windows 预览版](https://github.com/wqlttt/paper-maker/releases/download/v0.2.0/Paper-Maker-0.2.0-Windows-x64.zip) | Windows 11 x64，需 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | 解压后运行 Paper Maker.exe。便携版尚未签名 |
 
 可在[版本页](https://github.com/wqlttt/paper-maker/releases)查阅发布说明和 SHA-256 校验值。预览期间请保留原始文献，定期导出重要稿件。
 
@@ -35,12 +36,14 @@
 ## 写作与阅读
 
 - **文献库**　用文件夹、标签、筛选和回收站整理本地文献。导入时核对相似项，合并重复条目后保留旧稿引用。
-- **连续阅读**　上下滚动跨页，选中内容存为带页码的摘录。可选用自己的 Chat Completions 兼容接口翻译与提问。
+- **对照阅读**　连续滚动 PDF，选中文字存为带页码的摘录。导入解析结果或用 MinerU 批量解析，左右对照阅读原文件和 Markdown 正文。按需翻译，译文紧跟原文段落。
+- **交互问答**　接入自己的 Chat Completions 兼容接口。回复支持公式、表格和[交互组件](docs/AI-交互回答.md)，可在示例中拖动滑杆观察注意力分布。
+- **[AI 写作助手](docs/使用指南.md#用-ai-写论文)**　在文献库、阅读器或稿件中按 `⌘L` / `Ctrl+L` 打开。选中文字润色、精简或续写，确认后可将整条回复或选中的几句写入论文，支持一步撤销。
 - **稿件**　多标签编辑，图形化输入公式、图片和表格，实时预览并自动更新交叉引用。可导出 Markdown、LaTeX 和 PDF。
-- **样式**　内置 25 种引用样式和 8 种论文版式，支持导入 CSL。可[对照同一份稿件的不同版式](https://wqlttt.github.io/paper-maker/#templates)。正式 PDF 需另装 Tectonic 并准备对应资源。暂不支持直接运行任意会议模板 ZIP。
+- **样式**　内置 25 种引用样式和 8 种论文版式，支持导入 CSL。可[对照同一份稿件的不同版式](https://wqlttt.github.io/paper-maker/#templates)。桌面端首次生成正式 PDF 时会检查 Tectonic 和模板资源，缺少时可确认下载，也可在「设置 → 写作与引用」提前准备。暂不支持直接运行任意会议模板 ZIP。
 - **迁移**　支持 Zotero 本机只读导入与 RDF 交换、RIS、PubMed NBIB、EndNote Tagged、CSL JSON 和 BibTeX 等。[兼容范围和迁移步骤](docs/Zotero-兼容与迁移.md)
 
-文献、笔记和稿件保存在本机。基础功能无需配置 AI。点击提问或翻译时，所选文字或当前页内容才会发送到配置的服务。密钥可仅在本次会话使用，也可交给系统凭据存储。
+文献、笔记和稿件保存在本机。基础功能无需配置 AI。提问和翻译仅在你发起时把问题、指定范围的文字和启用的对话历史发送到配置的模型。使用 MinerU 云端解析会上传你确认选择的 PDF。密钥可仅在本次会话使用，也可交给系统凭据存储。
 
 ## 六篇 AI 示例
 
@@ -73,7 +76,7 @@ pnpm tauri dev
 # 在 apps/desktop 下
 pnpm test
 pnpm build:desktop
-cargo test --locked --manifest-path src-tauri/Cargo.toml -- --include-ignored --skip compile_offline --skip check_public_pdfs
+cargo test --locked --manifest-path src-tauri/Cargo.toml -- --include-ignored --skip compile_offline --skip check_public_pdfs --skip check_pdf_download
 # 回到仓库根目录，界面测试需要本机 Chrome
 cd ../..
 node scripts/build-site.mjs

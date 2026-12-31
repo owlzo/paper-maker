@@ -4,10 +4,13 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { EditorContent, Node as EditorNode, useEditor, type Editor, type JSONContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import { closeHistory } from '@tiptap/pm/history'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { useManuscriptAI } from './manuscriptAI'
+import type { WriteRequest } from './assistantWriting'
 import {
   ArrowDown, ArrowLeft, ArrowUp, Bold, BookOpenText, Check, Eye, LoaderCircle, ChevronDown,
   Download, FileText, Heading2, Italic, Link2, Locate, Plus, Quote, Redo2, Search, Undo2,
-  X, PanelRight, PenLine, Image as ImageIcon, Radical, Table2, Pencil, Trash2, TriangleAlert,
+  X, PanelRight, PenLine, Image as ImageIcon, Radical, Table2, Pencil, Trash2, TriangleAlert, Sparkles,
 } from 'lucide-vue-next'
 import type { Entry as Work } from './types'
 
@@ -20,6 +23,7 @@ import { blankDraft, exampleDraft, hasExample, source, citationNode, paperTex, l
 import TemplatePicker from './TemplatePicker.vue'
 import LivePreview from './LivePreview.vue'
 import { renderPaper } from './renderPaper'
+import { SetupDeferred } from './pdfSetup'
 import { crossReferenceNode, elementNodes } from './elementNodes'
 import { chineseLabels, crossReference, crossTargets, newElementId, prepareElements, resolveCrossReference } from './crossReferences'
 import { assetsOf, elementMarkdown, isElement, names, type InsertKind, type PaperElement } from './paperElements'
@@ -30,15 +34,23 @@ const ElementDialog = defineAsyncComponent(() => import('./ElementDialog.vue'))
 
 const ProofView = defineAsyncComponent(() => import('./ProofView.vue'))
 const native = isTauri()
-const props = defineProps<{ paperId: string; name: string; items: Work[]; pendingId: string; sample: boolean }>()
-const emit = defineEmits<{ consumed: []; open: [id: string]; switchDraft: [] }>()
+const props = defineProps<{
+  paperId: string; name: string; items: Work[]; pendingId: string; sample: boolean
+  aiOpen: boolean; compactAi: boolean; incoming?: WriteRequest
+}>()
+const emit = defineEmits<{ consumed: []; open: [id: string]; switchDraft: []; ask: []; hideAi: []; written: [] }>()
 const lib = useLibrary()
 const paperId = props.paperId
 // Leave previous editions intact, including local edits to the old sample.
 const sampleKey = 'paper-maker.example.en.v4'
 const panels = ref<HTMLElement>()
 const desk = ref<HTMLElement>()
-const showPreview = previewSetting('preview')
+const previewPreference = previewSetting('preview')
+const showPreview = computed(() => previewPreference.value && !props.compactAi)
+function togglePreview() {
+  if (props.compactAi) emit('hideAi')
+  previewPreference.value = !showPreview.value
+}
 const split = ref(Math.min(64, Math.max(36, Number(localStorage.getItem('paper-maker.preview.width')) || 47)))
 const progress = ref(0)
 const dragging = ref(false)
@@ -376,6 +388,9 @@ const editor = useEditor({
   ],
   editorProps: {
     attributes: { 'aria-label': '手稿正文', spellcheck: 'false' },
+    decorations: ({doc, selection}) => selection.empty ? null : DecorationSet.create(doc, [
+      Decoration.inline(selection.from, selection.to, { class:'pm-writing-selection' }),
+    ]),
     handlePaste: (_, event) => pasteImage(event),
     handleKeyDown: (_, event) => {
       if (event.isComposing) return false
@@ -396,6 +411,32 @@ const editor = useEditor({
     persist(e)
   },
 })
+
+const { context: writingContext, selection: hasSelection, trackField, write } = useManuscriptAI(
+  editor, () => !compiling.value && !proof.value && canSave,
+  () => [title.value,front.value.abstract,front.value.keywords],
+  id => labels.value.get(id)?.label || '', id => findTarget(id)?.label || '',
+)
+function applyReply(request: WriteRequest) {
+  if (lib.active !== paperId) return
+  try {
+    const field = request.mode === 'append' ? undefined : writingContext.value?.field
+    const changed = write(request)
+    if (saveError.value) lib.notify(saveError.value)
+    else if (!changed) lib.notify('回复与原文相同，已保留原文')
+    else lib.notify((request.mode === 'replace' ? '已替换原文' : field ? '已插入' + field : '已插入正文') +
+      (navigator.platform.includes('Mac') ? ' · ⌘Z 撤销' : ' · Ctrl+Z 撤销'))
+  } catch (e) {
+    lib.notify(e instanceof Error ? e.message : '无法写入，请重新选择正文位置')
+  }
+}
+defineExpose({ paperId, writingContext, applyReply, title })
+watch([editorReady, () => props.incoming], ([ready, request]) => {
+  if (ready && request) {
+    applyReply(request)
+    emit('written')
+  }
+}, {flush:'post'})
 
 watch(editor, e => {
   if (!e) return
@@ -558,6 +599,10 @@ async function typeset(candidate?: Template) {
     trial.value = !!candidate
     proof.value = bytes
   } catch (e) {
+    if (e instanceof SetupDeferred) {
+      if (candidate) nextTick(() => layoutPicker.value?.open(candidate))
+      return
+    }
     exportError.value = e instanceof Error ? e.message : String(e)
   } finally {
     compiling.value = false
@@ -574,7 +619,7 @@ function backToEdit(apply = false) {
 </script>
 
 <template>
-  <section class="manuscript">
+  <section class="manuscript" :class="{ 'with-assistant': aiOpen }">
     <div v-if="proof" class="writing-tools proof-tools">
       <button type="button" @click="backToEdit()"><ArrowLeft/> {{ trial ? '返回模板' : '返回编辑' }}</button>
       <span>{{ layouts[proofTemplate].name }} · {{ trial ? '本稿试排' : 'PDF 预览' }}</span>
@@ -602,7 +647,7 @@ function backToEdit(apply = false) {
         <CitationPicker v-model="style" :sources="sources" :fallback="fallback" :bst="layout.bst" />
         <TemplatePicker ref="layoutPicker" v-model="template" :native="native" :citation-name="styles[style].short" @preview="typeset"/>
         <button type="button" class="toggle-preview" :aria-pressed="showPreview" aria-label="实时预览"
-          :title="showPreview ? '收起实时预览' : '打开实时预览'" @click="showPreview = !showPreview"><PanelRight/><span>实时预览</span></button>
+          :title="showPreview ? '收起实时预览' : compactAi ? '收起 AI 助手并打开实时预览' : '打开实时预览'" @click="togglePreview"><PanelRight/><span>实时预览</span></button>
         <details ref="exportMenu" class="export-menu" @keydown.esc="closeMenu">
           <summary title="导出手稿" aria-label="导出手稿"><Download/><span>导出</span><ChevronDown/></summary>
           <div>
@@ -619,19 +664,23 @@ function backToEdit(apply = false) {
       <button class="repair" @click="repairLink">定位并修复</button>
     </aside>
     <ProofView v-if="proof" :bytes="proof" @error="exportError = $event"/>
-    <div v-show="!proof" ref="panels" class="panels" :class="{ paired: showPreview, dragging }"
+    <div v-show="!proof" ref="panels" class="panels" :class="{ paired: showPreview || aiOpen, solo: aiOpen && !showPreview, dragging }"
       :style="{ '--split': split + '%' }" :inert="compiling">
       <div class="editor-panel">
         <div class="draft-context">
           <span class="draft-info"><PenLine/><b :title="name">{{ sample ? '英文样稿' : name }}</b><span> · {{ count }} · {{ bibliography.length }} 篇引用</span></span>
-          <button v-if="sample || canSample" type="button" :disabled="!!saveError || exporting" @click="emit('switchDraft')">
+          <button v-if="hasSelection" type="button" class="ask-selection" title="就选区提问  ⌘ / Ctrl L" @mousedown.prevent @click="emit('ask')">
+            <Sparkles/>询问 AI
+          </button>
+          <button v-else-if="sample || canSample" type="button" :disabled="!!saveError || exporting" @click="emit('switchDraft')">
             <component :is="sample ? ArrowLeft : BookOpenText"/>{{ sample ? (lib.drafts.length ? '返回论文' : '新建论文') : '体验排版样稿' }}
           </button>
         </div>
         <div ref="desk" class="writing-desk" @scroll.passive="trackScroll" @drop.capture="dropImage">
-          <article class="sheet" :class="{ conference: !showPreview && layout.columns === 2 }" :data-template="template">
+          <article class="sheet" :class="{ conference: !showPreview && !aiOpen && layout.columns === 2 }" :data-template="template"
+            @focusin="trackField" @input="trackField" @select.capture="trackField" @keyup="trackField" @mouseup="trackField">
             <div class="draft-title" :data-mirror="title + ' '">
-              <textarea v-model="title" aria-label="手稿标题" rows="1" placeholder="未命名手稿" @keydown.enter="onTitleEnter" />
+              <textarea v-model="title" data-ai-field="标题" aria-label="手稿标题" rows="1" placeholder="未命名手稿" @keydown.enter="onTitleEnter" />
             </div>
             <div class="byline">
               <label class="auto-field" :data-mirror="front.authors + ' '"><textarea v-model="front.authors" aria-label="作者" placeholder="作者姓名" rows="1" /></label>
@@ -641,14 +690,14 @@ function backToEdit(apply = false) {
               <div class="paper-meta">
                 <div>
                   <div class="lead"><strong>{{ chinese ? '摘要' : 'Abstract' }}</strong></div>
-                  <label class="auto-field" :data-mirror="front.abstract + ' '"><textarea v-model="front.abstract" aria-label="摘要" placeholder="输入摘要" rows="1"/></label>
+                  <label class="auto-field" :data-mirror="front.abstract + ' '"><textarea v-model="front.abstract" data-ai-field="摘要" aria-label="摘要" placeholder="输入摘要" rows="1"/></label>
                 </div>
                 <div>
                   <div class="lead"><strong>{{ chinese ? '关键词' : layout.bst === 'IEEEtran' ? 'Index Terms' : 'Keywords' }}</strong></div>
-                  <label class="auto-field" :data-mirror="front.keywords + ' '"><textarea v-model="front.keywords" aria-label="关键词" placeholder="输入关键词" rows="1"/></label>
+                  <label class="auto-field" :data-mirror="front.keywords + ' '"><textarea v-model="front.keywords" data-ai-field="关键词" aria-label="关键词" placeholder="输入关键词" rows="1"/></label>
                 </div>
               </div>
-              <EditorContent class="draft-body" :editor="editor" :class="{ empty: editor?.isEmpty }" />
+              <EditorContent class="draft-body" :editor="editor" :class="{ empty: editor?.isEmpty, 'selected-text':hasSelection }" />
               <div v-if="bibliography.length" ref="references" class="bibliography" :class="{ 'author-date': styles[style].example === '作者年份' }">
                 <h2>{{ chinese ? '参考文献' : 'References' }}</h2>
                 <button v-for="item in bibliography" :key="item.id" type="button" :disabled="item.missing"
@@ -1020,6 +1069,10 @@ function backToEdit(apply = false) {
 .panels { flex: 1; display: flex; min-height: 0; }
 .editor-panel { min-width: 0; flex: 1; display: flex; flex-direction: column; container-type: inline-size; }
 .paired .editor-panel { flex: 0 0 calc(var(--split) - 4px); }
+.paired.solo .editor-panel { flex:1 }
+.with-assistant .draft-body.selected-text :deep(.tiptap:not(.ProseMirror-focused) .pm-writing-selection) {
+  background:#e1efb7; color:#171918;
+}
 .paired .live-preview { flex: 1; }
 .paired .draft-context { width: 100%; padding: 0 16px; }
 .paired .draft-context b { max-width: 48cqw; }
@@ -1104,5 +1157,15 @@ function backToEdit(apply = false) {
   .writing-tools .insert-link span { display: none; }
   .writing-tools .output-actions :deep(.template-trigger), .writing-tools .output-actions :deep(.style-trigger) { width: 94px; }
   .writing-tools .format-actions i { margin-inline: 2px; }
+}
+@container (width < 640px) {
+  .writing-tools { gap: 5px; padding-inline: 7px; }
+  .writing-tools .format-actions { gap: 0; }
+  .writing-tools .format-actions button { padding-inline: 3px; width: 23px; }
+  .writing-tools .output-actions { gap: 3px; }
+  .writing-tools .output-actions :deep(.style-trigger) { width: 78px; }
+  .writing-tools .output-actions :deep(.template-trigger) { width: 87px; }
+  .writing-tools .export-menu summary { padding-inline: 5px; }
+  .writing-tools .export-menu summary svg:last-child { display: none; }
 }
 </style>

@@ -9,6 +9,13 @@ dest="$out/$name"
 built="$CARGO_TARGET_DIR/release/bundle/macos/$name"
 target="${PAPER_MAKER_MAC_TARGET:-}"
 
+# Finder does not inherit the shell's PATH. For a local build, remember a
+# user-installed engine relative to HOME. Never capture a CI runner's paths.
+if [[ -z "${CI:-}" && -z "${PAPER_MAKER_TECTONIC:-}" ]] &&
+   engine="$(type -P tectonic)" && [[ "$engine" == "$HOME/"* && "$engine" != "$PWD/"* ]]; then
+  export PAPER_MAKER_TECTONIC="~/${engine#"$HOME/"}"
+fi
+
 check_bundle() {
   [[ -d "$1" && ! -L "$1" ]] &&
     [[ "$(plutil -extract CFBundleIdentifier raw -o - "$1/Contents/Info.plist")" == com.wqlt.papermaker.demo ]]

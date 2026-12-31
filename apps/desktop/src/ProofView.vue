@@ -4,6 +4,7 @@ import PreviewZoom from './PreviewZoom.vue'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import PdfPage from './PdfPage.vue'
+import { discardProof } from './renderPaper'
 import {
   currentPage, layoutPages, positionAt, restorePosition, scrollAtProgress, visibleRange, type Layout, type Size,
 } from './continuous'
@@ -71,6 +72,7 @@ function discardPending() {
 }
 
 function reportError() {
+  discardProof(props.bytes)
   discardPending()
   issue.value = current.value ? '预览更新失败，已保留上一版。' : '无法预览排版结果，请重新生成 PDF。'
   emit('error', issue.value)

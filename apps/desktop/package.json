@@ -2,7 +2,7 @@
   "name": "paper-maker",
   "private": true,
   "packageManager": "pnpm@11.5.2",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 1420 --strictPort",
@@ -25,7 +25,9 @@
     "citeproc": "2.4.63",
     "fflate": "0.8.2",
     "idb": "^8.0.3",
+    "katex": "0.19.5",
     "lucide-vue-next": "^0.562.0",
+    "marked": "18.4.5",
     "pdfjs-dist": "6.5.438",
     "pinia": "^3.0.4",
     "vue": "^3.5.35"

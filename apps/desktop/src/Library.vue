@@ -3,11 +3,13 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, r
 import {
   ArrowDownUp, BookOpen, BookmarkPlus, Check, CheckCheck, ChevronDown, Copy, Download, Ellipsis, FilePenLine,
   FolderInput, FolderMinus, FolderOpen, Import, Inbox, Merge, PanelRight, Paperclip, PencilLine, Plus, Quote,
-  RotateCcw, Search, Star, Tags, Trash2, X,
+  FileScan, RotateCcw, Search, Star, Tags, Trash2, X,
 } from 'lucide-vue-next'
 import { preferences } from './settings'
 import { sortOrders } from './preferences'
-import { useLibrary } from './library'
+import { native, useLibrary } from './library'
+import { useParseQueue } from './useParseQueue'
+import { parsedIds } from './parsedStore'
 import { category, duplicates, filesOf, filterMatches, foldersOf, inFolder, matches, unique, type LibrarySearch } from './catalog'
 import { citedIds } from './referenceLinks'
 import { workTypes, type Entry } from './types'
@@ -18,12 +20,22 @@ import ItemDetails from './ItemDetails.vue'
 const LibraryActions = defineAsyncComponent(()=>import('./LibraryActions.vue'))
 const emit = defineEmits<{edit:[item?:Entry];cite:[id:string];newPaper:[id:string];importFiles:[zotero:boolean]}>()
 const lib=useLibrary()
+const parser=useParseQueue()
+function pdfStatus(item:Entry) {
+  if (item.kind !== 'pdf' || inTrash.value) return ''
+  const id = item.blobId || item.id
+  const job = parser.jobs.get(id)
+  if (job?.state === 'running') return '解析中'
+  if (job?.state === 'waiting') return '排队中'
+  if (job?.state === 'failed') return '解析失败'
+  return parsedIds.has(id) ? '已解析' : ''
+}
 const state=defineModel<LibrarySearch>('state',{required:true})
 const focusId=defineModel<string>('focusId',{required:true})
 const sort=ref(preferences.value.sort)
 watch(() => preferences.value.sort, value => { sort.value = value })
 const mainFilters=['全部','星标','未读','有批注']
-const moreFilters=['有 PDF','缺少全文','待补题录','疑似重复','已引用','未分类','数据表','文献回收站']
+const moreFilters=['有 PDF',...(native ? ['待解析','已解析','解析失败'] : []),'缺少全文','待补题录','疑似重复','已引用','未分类','数据表','文献回收站']
 const menu=ref<InstanceType<typeof ContextMenu>>()
 const catalog=ref<HTMLElement>()
 const scroller=ref<HTMLElement>()
@@ -63,6 +75,8 @@ const visible=computed(()=>{
     if(folder && !inFolder(item,folder))return false
     if(!tags.every(t=>item.tags?.includes(t)))return false
     if(paperId && !usage.value.get(item.id)?.some(r=>r.paper.id===paperId))return false
+    if(filter==='待解析' && (item.kind!=='pdf' || pdfStatus(item)))return false
+    if((filter==='已解析' || filter==='解析失败') && pdfStatus(item)!==filter)return false
     return filterMatches(item,filter,lib.notes[item.id],filter==='疑似重复' && similar.value.has(item.id),
       filter==='已引用' && usage.value.has(item.id)) && matches(item,query,lib.notes[item.id])
   })
@@ -85,7 +99,9 @@ function scroll() {
 const current=computed(()=>visible.value.find(i=>i.id===focusId.value) || visible.value[0])
 const details=computed(()=>(detailOpen.value ?? wide.value) && current.value)
 const checked=ref(new Set<string>())
+watch(() => parser.added, () => { checked.value.clear(); last.value = '' })
 const checkedItems=computed(()=>visible.value.filter(i=>checked.value.has(i.id)))
+defineExpose({ checkedItems })
 const marked=computed(()=>checkedItems.value.length)
 const chosen=computed(()=>checkedItems.value.length ? checkedItems.value : visible.value)
 const allChecked=computed(()=>!!visible.value.length && marked.value===visible.value.length)
@@ -207,6 +223,9 @@ function showMenu(e:MouseEvent|KeyboardEvent,item?:Entry) {
         {label:'新建论文并引用',icon:FilePenLine,run:()=>emit('newPaper',first.id)})
       if (first.kind!=='csv') actions.push({label:'添加 PDF 附件',icon:Paperclip,run:()=>attach(first)})
     }
+    if (native && list.some(work => filesOf(work).some(file => file.kind === 'pdf'))) {
+      actions.push({label:'加入解析队列', icon: FileScan, divider: true, run: () => parser.review(list)})
+    }
     actions.push({label:'加入文件夹',divider: true,icon:FolderInput,run:()=>prompt('folder',list)})
     if (state.value.folder && state.value.folder!=='未分类') {
       actions.push({label:'从此文件夹移出',icon:FolderMinus,run:()=>update(lib.removeFromFolder(list,state.value.folder))})
@@ -296,6 +315,7 @@ onBeforeUnmount(()=>{cancelInspect();resize.disconnect()})
         <section v-if="marked" class="bulk" aria-label="批量操作">
           <button title="取消选择" @click="checked.clear()"><X/></button><strong>已选 {{marked}} 条</strong>
           <template v-if="!inTrash">
+            <button v-if="native" class="parse-action" @click="parser.review(checkedItems)" title="加入解析队列"><FileScan/>后台解析</button>
             <button @click="prompt('folder')" title="加入文件夹"><FolderInput/><span>加入文件夹</span></button>
             <button @click="prompt('tag')" title="管理标签"><Tags/><span>标签</span></button>
             <button v-if="marked===2 && chosen.every(i=>i.kind!=='csv')" @click="prompt('merge')" title="对比并合并"><Merge/>合并</button>
@@ -326,7 +346,7 @@ onBeforeUnmount(()=>{cancelInspect();resize.disconnect()})
                   <button class="name" :title="item.title+' · '+item.name" @keydown.enter.stop.prevent="open(item)">
                     <FileIcon :kind="item.kind"/>
                     <span><strong>{{item.title||item.name}}</strong>
-                    <small><i v-if="item.unread" title="未读"/>{{item.kind==='record'?workTypes[category(item)]:item.name}}<template v-if="item.attachments?.length"> +{{item.attachments.length}}</template>
+                    <small><i v-if="item.unread" title="未读"/><em v-if="pdfStatus(item)" :data-parse="pdfStatus(item)">{{pdfStatus(item)}}</em>{{item.kind==='record'?workTypes[category(item)]:item.name}}<template v-if="item.attachments?.length"> +{{item.attachments.length}}</template>
                       <template v-if="item.kind==='record'"> · 仅题录</template>
                       <template v-if="item.journal || item.conference"> · {{item.journal || item.conference}}</template>
                       <template v-if="item.tags?.length"> · {{item.tags.slice(0,3).join(' · ')}}</template>
@@ -436,6 +456,12 @@ tr.spacer td{padding:0;cursor:default;border:0}
 .name span{min-width:0}
 .name strong,.name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:460;font-size:14px;line-height:1.45}
 .name small{color:#9fa6a9;font-weight:400;font-size:12px;margin-top:3px}
+.name em{font-style:normal;color:#aacae9}
+.name em::after{content:" · ";color:#838a90}
+.name em[data-parse="已解析"]{color:#bad593}
+.name em[data-parse="解析失败"]{color:#eeb198}
+.bulk .parse-action{color:#d7f68d;background:#c1ee3210}
+.bulk .parse-action:hover{background:#c1ee3223}
 .name i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#badd60;vertical-align:middle;margin-right:6px}
 .row-tools .edit,.row-tools .cite{visibility:hidden}
 tr:is(:hover,:focus-within,.selected,.marked) .row-tools .ico{visibility:visible}
@@ -474,6 +500,7 @@ footer span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .filters select{max-width:130px}
 }
 @container results (width < 880px){.folder-col{display:none}.row-tools .edit{display:none}th:last-child{width:68px}th.by{width:18%}}
+@container results (width < 750px){.bulk span{display:none}.bulk button{padding:6px}}
 @container results (width < 670px){.row-tools .cite{display:none}th:last-child{width:40px}th:first-child{width:32px}th:nth-child(2){width:34px}td:first-child,th:first-child{padding-left:12px}th.year{width:50px}.name{gap:7px}.bulk span{display:none}.bulk button{padding:6px}.name .file-icon{width:17px}}
 @container results (width < 550px){.by{display:none}.name strong{font-size:13px}.list-area footer{font-size:11px}}
 </style>

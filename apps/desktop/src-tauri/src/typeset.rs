@@ -1,11 +1,15 @@
+mod engine;
+mod resources;
+pub mod setup;
 use crate::Result;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use image::{ImageDecoder, ImageFormat, ImageReader, Limits};
+use setup::Setup;
 use std::{
     collections::HashSet,
     env, fs,
     io::{Cursor, Read},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::Mutex,
     thread,
@@ -15,15 +19,31 @@ use tauri::ipc::Response;
 
 const PREAMBLE: &str = include_str!("templates/ieee.tex");
 const CJK: &str = include_str!("templates/cjk.tex");
-const TEMPLATES: &[(&str, &str)] = &[
-    (PREAMBLE, "IEEEtran"),
-    (include_str!("templates/ieee-journal.tex"), "IEEEtran"),
-    (include_str!("templates/elsevier.tex"), "elsarticle-num"),
-    (include_str!("templates/elsevier-5p.tex"), "elsarticle-num"),
-    (include_str!("templates/lncs.tex"), "splncs04"),
-    (include_str!("templates/acm.tex"), "ACM-Reference-Format"),
-    (include_str!("templates/plain.tex"), ""),
-    (include_str!("templates/review.tex"), ""),
+const TEMPLATES: &[(&str, &str, &str)] = &[
+    ("ieee", PREAMBLE, "IEEEtran"),
+    (
+        "ieee-journal",
+        include_str!("templates/ieee-journal.tex"),
+        "IEEEtran",
+    ),
+    (
+        "elsevier",
+        include_str!("templates/elsevier.tex"),
+        "elsarticle-num",
+    ),
+    (
+        "elsevier-5p",
+        include_str!("templates/elsevier-5p.tex"),
+        "elsarticle-num",
+    ),
+    ("lncs", include_str!("templates/lncs.tex"), "splncs04"),
+    (
+        "acm",
+        include_str!("templates/acm.tex"),
+        "ACM-Reference-Format",
+    ),
+    ("plain", include_str!("templates/plain.tex"), ""),
+    ("review", include_str!("templates/review.tex"), ""),
 ];
 const MAX_PDF: usize = 32 * 1024 * 1024;
 const MAX_IMAGES: usize = 24;
@@ -96,7 +116,7 @@ fn split_source<'a>(
     }
     let (rest, bst) = TEMPLATES
         .iter()
-        .find_map(|&(header, bst)| tex.strip_prefix(header).map(|tail| (tail, bst)))
+        .find_map(|&(_, header, bst)| tex.strip_prefix(header).map(|tail| (tail, bst)))
         .ok_or(INVALID)?;
     let fonts = if bst == "ACM-Reference-Format" {
         include_str!("templates/acm-cjk.tex")
@@ -452,25 +472,62 @@ fn table<'a>(text: &'a str, labels: &mut HashSet<&'a str>) -> Result<&'a str> {
     Err(INVALID.into())
 }
 
-fn executable() -> Result<PathBuf> {
+fn find_engine(
+    configured: impl Iterator<Item = PathBuf>,
+    search_path: &std::ffi::OsStr,
+) -> Option<PathBuf> {
+    let name = if cfg!(windows) {
+        "tectonic.exe"
+    } else {
+        "tectonic"
+    };
+    // Never interpret a relative or empty PATH entry against the current
+    // document's directory. Keep the process environment isolated below.
+    configured
+        .chain(env::split_paths(search_path).map(|dir| dir.join(name)))
+        .filter(|file| file.is_absolute())
+        .find(|file| {
+            let Ok(metadata) = file.metadata() else {
+                return false;
+            };
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if metadata.permissions().mode() & 0o111 == 0 {
+                    return false;
+                }
+            }
+            metadata.is_file()
+        })
+}
+
+fn executable() -> Option<PathBuf> {
     let custom = env::var("PAPER_MAKER_TECTONIC").ok();
     let mut candidates = vec![custom.as_deref(), option_env!("PAPER_MAKER_TECTONIC")];
     #[cfg(target_os = "macos")]
-    candidates.push(Some("/opt/homebrew/bin/tectonic"));
+    candidates.extend([
+        Some("/opt/homebrew/bin/tectonic"),
+        Some("/opt/local/bin/tectonic"),
+    ]);
     #[cfg(unix)]
     candidates.extend([Some("/usr/local/bin/tectonic"), Some("/usr/bin/tectonic")]);
+    #[cfg(unix)]
+    candidates.extend([Some("~/.local/bin/tectonic"), Some("~/.cargo/bin/tectonic")]);
     #[cfg(windows)]
-    candidates.push(Some(r"C:\Program Files\Tectonic\tectonic.exe"));
+    candidates.extend([
+        Some(r"C:\Program Files\Tectonic\tectonic.exe"),
+        Some("~/.cargo/bin/tectonic.exe"),
+    ]);
 
-    candidates
-        .into_iter()
-        .flatten()
-        .filter_map(|name| match name.strip_prefix("~/") {
-            Some(relative) => Some(env::home_dir()?.join(relative)),
-            None => Some(PathBuf::from(name)),
-        })
-        .find(|file| file.is_absolute() && file.is_file())
-        .ok_or_else(|| "未找到本机 PDF 排版工具 Tectonic，可继续使用即时预览".into())
+    let configured =
+        candidates
+            .into_iter()
+            .flatten()
+            .filter_map(|name| match name.strip_prefix("~/") {
+                Some(relative) => Some(env::home_dir()?.join(relative)),
+                None => Some(PathBuf::from(name)),
+            });
+    find_engine(configured, &env::var_os("PATH").unwrap_or_default())
 }
 
 pub fn check_pdf(bytes: &[u8]) -> Result<()> {
@@ -483,13 +540,7 @@ pub fn check_pdf(bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-fn compile(tex: &str, encoded: &[String]) -> Result<Vec<u8>> {
-    let _guard = COMPILING
-        .try_lock()
-        .map_err(|_| "上一份稿件还在排版，请稍后重试")?;
-    let images = decode_images(encoded)?;
-    let (manuscript, bib) = split_source(tex, &images)?;
-    let binary = executable()?;
+fn private_dir() -> Result<tempfile::TempDir> {
     let mut builder = tempfile::Builder::new();
     builder.prefix("paper-maker-");
     #[cfg(unix)]
@@ -497,25 +548,42 @@ fn compile(tex: &str, encoded: &[String]) -> Result<Vec<u8>> {
         use std::os::unix::fs::PermissionsExt;
         builder.permissions(fs::Permissions::from_mode(0o700));
     }
-    let work = builder.tempdir().map_err(|_| "无法创建临时排版目录")?;
-    let dir = work.path();
-    fs::write(dir.join("paper.tex"), &manuscript).map_err(|_| "无法写入临时排版目录")?;
-    if let Some(bib) = bib {
-        fs::write(dir.join("references.bib"), bib).map_err(|_| "无法写入临时参考文献")?;
-    }
-    for (name, bytes) in images {
-        fs::write(dir.join(name), bytes).map_err(|_| "无法写入临时插图")?;
-    }
+    builder.tempdir().map_err(|_| "无法创建临时排版目录".into())
+}
+
+enum Run<'a> {
+    Offline,
+    Verify(&'a Setup<'a>),
+    Prepare(&'a Setup<'a>),
+}
+
+// Drafts always use cache-only mode. Only the built-in template probe can
+// enable downloads. The setup's offline verification can be cancelled too.
+fn run_engine(binary: &Path, dir: &Path, acm: bool, mode: Run<'_>) -> Result<bool> {
+    let online = matches!(mode, Run::Prepare(_));
+    let setup = match mode {
+        Run::Offline => None,
+        Run::Prepare(job) | Run::Verify(job) => Some(job),
+    };
     let mut cmd = Command::new(binary);
     cmd.current_dir(dir)
         .env_clear()
-        .args(["--untrusted", "-C", "--keep-logs"])
+        .args(["--untrusted", "--keep-logs"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    let notes = dir.join("progress.txt");
+    if online {
+        // Only the built-in probe's output is inspected to count downloads.
+        cmd.stdout(fs::File::create(&notes).map_err(|_| "无法记录模板准备进度")?);
+    } else {
+        cmd.arg("-C")
+            .env("HTTPS_PROXY", "http://127.0.0.1:0")
+            .env("HTTP_PROXY", "http://127.0.0.1:0");
+    }
     // acmart reads its log via hyperxmp. Tectonic then classifies the log as an
     // intermediate. Keep it for the checks below, inside the private tempdir.
-    if manuscript.starts_with(include_str!("templates/acm.tex")) {
+    if acm {
         cmd.arg("--keep-intermediates");
     }
     cmd.arg("paper.tex");
@@ -543,20 +611,42 @@ fn compile(tex: &str, encoded: &[String]) -> Result<Vec<u8>> {
         .spawn()
         .map_err(|_| "无法启动 Tectonic，请检查安装和权限")?;
     let start = Instant::now();
+    let mut last = Instant::now();
+    let mut count = 0;
+    let timeout = Duration::from_secs(if online { 900 } else { 30 });
     loop {
-        match child.try_wait() {
-            Ok(Some(status)) if status.success() => break,
-            Ok(Some(_)) => {
-                return Err("排版失败，请检查本机 Tectonic 的离线资源、字体和稿件内容".into());
+        if let Some(setup) = setup {
+            if setup.check().is_err() {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(setup::CANCELLED.into());
             }
-            Ok(None) if start.elapsed() < Duration::from_secs(30) => {
-                thread::sleep(Duration::from_millis(25))
+            if online && last.elapsed() >= Duration::from_millis(350) {
+                last = Instant::now();
+                if let Ok(text) = fs::read_to_string(&notes) {
+                    let n = text
+                        .lines()
+                        .filter(|line| line.starts_with("note: downloading "))
+                        .count();
+                    if n > count {
+                        count = n;
+                        setup.progress("resources", count, 0)
+                    }
+                }
+            }
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status.success()),
+            Ok(None) if start.elapsed() < timeout => {
+                thread::sleep(Duration::from_millis(if online { 80 } else { 25 }))
             }
             result => {
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(if result.is_err() {
                     "排版进程出错"
+                } else if online {
+                    "排版资源下载超时，请检查网络后重试"
                 } else {
                     "排版超过 30 秒，已停止"
                 }
@@ -564,39 +654,184 @@ fn compile(tex: &str, encoded: &[String]) -> Result<Vec<u8>> {
             }
         }
     }
+}
 
+enum Outcome {
+    Pdf(Vec<u8>),
+    Incomplete(&'static str),
+}
+
+fn typeset_offline(
+    binary: &Path,
+    manuscript: &str,
+    bib: Option<&str>,
+    images: Vec<(String, Vec<u8>)>,
+) -> Result<Outcome> {
+    let work = private_dir()?;
+    let dir = work.path();
+    fs::write(dir.join("paper.tex"), manuscript).map_err(|_| "无法写入临时排版目录")?;
+    if let Some(bib) = bib {
+        fs::write(dir.join("references.bib"), bib).map_err(|_| "无法写入临时参考文献")?;
+    }
+    for (name, bytes) in images {
+        fs::write(dir.join(name), bytes).map_err(|_| "无法写入临时插图")?;
+    }
+    if !run_engine(
+        binary,
+        dir,
+        manuscript.starts_with(include_str!("templates/acm.tex")),
+        Run::Offline,
+    )? {
+        return Ok(Outcome::Incomplete(
+            "排版失败，请检查稿件内容、字体和模板资源",
+        ));
+    }
     // Never expose compiler logs, which can contain draft text and local paths.
-    // XeTeX may write raw font diagnostics in an otherwise textual log.
-    // Check ASCII warnings even when those unrelated bytes are not UTF-8.
     let bytes = fs::read(dir.join("paper.log")).map_err(|_| "无法核对排版日志")?;
     let log = String::from_utf8_lossy(&bytes);
     if log.contains("Missing character:") || log.contains("Invalid UTF-8") {
         return Err("当前字体缺少稿件中的字符，请检查特殊符号或导出 LaTeX 源码".into());
     }
     if log.contains("undefined citations") || log.contains("undefined references") {
-        return Err("有引用未能生成，请检查文献引用和交叉引用".into());
+        return Ok(Outcome::Incomplete(
+            "有引用未能生成，请检查文献引用和交叉引用",
+        ));
     }
     let mut pdf = Vec::new();
     fs::File::open(dir.join("paper.pdf"))
         .and_then(|f| f.take(MAX_PDF as u64 + 1).read_to_end(&mut pdf))
         .map_err(|_| "无法读取排版结果")?;
     check_pdf(&pdf)?;
-    Ok(pdf)
+    Ok(Outcome::Pdf(pdf))
+}
+
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+pub enum CompileFailure {
+    Message(String),
+    Setup {
+        kind: &'static str,
+        status: engine::Status,
+        profile: resources::Profile,
+    },
+}
+
+impl From<String> for CompileFailure {
+    fn from(value: String) -> Self {
+        Self::Message(value)
+    }
+}
+
+fn compile_local(
+    tex: &str,
+    encoded: &[String],
+    root: &Path,
+    system: Option<PathBuf>,
+) -> std::result::Result<Vec<u8>, CompileFailure> {
+    let images = decode_images(encoded)?;
+    let (manuscript, bib) = split_source(tex, &images)?;
+    let profile = resources::Profile::from_validated(&manuscript)?;
+    let (binary, status) = engine::inspect(system, root);
+    let needs_setup = || CompileFailure::Setup {
+        kind: "pdf_setup",
+        status,
+        profile,
+    };
+    let Some(binary) = binary else {
+        return Err(needs_setup());
+    };
+    match typeset_offline(&binary, &manuscript, bib, images)? {
+        Outcome::Pdf(pdf) => Ok(pdf),
+        // A malformed draft should not trigger a spurious installation prompt.
+        // Check a fixed probe offline and report the original error if it works.
+        Outcome::Incomplete(message) if profile.test(&binary, Run::Offline)? => {
+            Err(CompileFailure::Message(message.into()))
+        }
+        Outcome::Incomplete(_) => Err(needs_setup()),
+    }
+}
+
+#[cfg(test)]
+fn compile(tex: &str, encoded: &[String]) -> Result<Vec<u8>> {
+    let root = private_dir()?;
+    compile_local(tex, encoded, root.path(), executable()).map_err(|e| match e {
+        CompileFailure::Message(m) => m,
+        CompileFailure::Setup { .. } => "缺少离线排版环境".into(),
+    })
 }
 
 #[tauri::command]
-pub async fn compile_paper(tex: String, images: Option<Vec<String>>) -> Result<Response> {
+pub async fn compile_paper(
+    app: tauri::AppHandle,
+    tex: String,
+    images: Option<Vec<String>>,
+) -> std::result::Result<Response, CompileFailure> {
+    let root = setup::tools_root(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        compile(&tex, images.as_deref().unwrap_or_default())
+        let _guard = COMPILING.try_lock().map_err(|_| setup::BUSY.to_string())?;
+        compile_local(
+            &tex,
+            images.as_deref().unwrap_or_default(),
+            &root,
+            executable(),
+        )
     })
     .await
-    .map_err(|_| "本地排版任务中断")?
+    .map_err(|_| "本地排版任务中断".to_string())?
     .map(Response::new)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn engine_search_prefers_configured_files_and_skips_unusable_entries() {
+        let root = tempfile::tempdir().unwrap();
+        let name = if cfg!(windows) {
+            "tectonic.exe"
+        } else {
+            "tectonic"
+        };
+        let bin = root.path().join("local tools");
+        fs::create_dir(&bin).unwrap();
+        let installed = bin.join(name);
+        let configured = root.path().join("custom-engine");
+        for file in [&installed, &configured] {
+            fs::write(file, []).unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(file, fs::Permissions::from_mode(0o700)).unwrap();
+            }
+        }
+        let paths = env::join_paths([std::path::Path::new("."), &bin]).unwrap();
+        assert_eq!(
+            find_engine([configured.clone()].into_iter(), &paths),
+            Some(configured.clone())
+        );
+        assert_eq!(
+            find_engine(
+                [bin.clone(), root.path().join("missing")].into_iter(),
+                &paths
+            ),
+            Some(installed.clone())
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&configured, fs::Permissions::from_mode(0o600)).unwrap();
+            assert_eq!(
+                find_engine([configured].into_iter(), &paths),
+                Some(installed)
+            );
+        }
+        let relative = env::join_paths([".", "", "bin"]).unwrap();
+        assert_eq!(
+            find_engine([PathBuf::from("Cargo.toml")].into_iter(), &relative),
+            None
+        );
+    }
 
     const PLAIN: &str = r"\title{2026 \& IEEE}
 \author{}\begin{document}\maketitle
@@ -697,7 +932,7 @@ A reference \cite{pm1}.
 
     #[test]
     fn template_boundaries() {
-        for &(header, bst) in TEMPLATES {
+        for &(id, header, bst) in TEMPLATES {
             let body = if bst == "elsarticle-num" {
                 "\\begin{document}\n\\begin{frontmatter}\n\\title{Test}\n\\end{frontmatter}\n\\end{document}"
             } else {
@@ -705,6 +940,9 @@ A reference \cite{pm1}.
             };
             let sample = format!("{header}{body}");
             assert!(split_source(&sample, &[]).is_ok());
+            let profile = resources::Profile::from_validated(&sample).unwrap();
+            assert_eq!(profile.template, id);
+            assert!(!profile.chinese);
             for injected in [
                 r"\input{other}",
                 r"\bibliographystyle{wrong}",
@@ -938,6 +1176,93 @@ x+y
         let rows = "one & two \\\\\n";
         assert!(split_source(&table.replace(r"A \& B & 85\% \\", &rows.repeat(17)), &[]).is_ok());
         assert!(split_source(&table.replace(r"A \& B & 85\% \\", &rows.repeat(18)), &[]).is_err());
+    }
+
+    #[test]
+    fn missing_engine_requests_setup_without_creating_or_uploading_anything() {
+        let work = private_dir().unwrap();
+        let unique = "Private manuscript text";
+        let tex = format!("{PREAMBLE}{CJK}{}", PLAIN.replace("Results", unique));
+        let Err(CompileFailure::Setup {
+            status, profile, ..
+        }) = compile_local(&tex, &[], work.path(), None)
+        else {
+            panic!("a missing engine must request approval");
+        };
+        assert!(matches!(status.origin, "missing" | "unsupported"));
+        assert_eq!(profile.template, "ieee");
+        assert!(profile.chinese);
+        assert!(!serde_json::to_string(&profile).unwrap().contains(unique));
+        assert_eq!(fs::read_dir(work.path()).unwrap().count(), 0);
+        assert!(matches!(
+            compile_local("invalid", &[], work.path(), None),
+            Err(CompileFailure::Message(_))
+        ));
+        assert!(resources::Profile::new("../../template", false).is_err());
+    }
+
+    #[test]
+    #[ignore = "explicit Tectonic release download and official template bundle check"]
+    fn check_pdf_download() {
+        let root = private_dir().unwrap();
+        let binary = tauri::async_runtime::block_on(async {
+            let dir = root.path().to_owned();
+            tauri::async_runtime::spawn_blocking(move || {
+                let setup = Setup {
+                    root: &dir,
+                    stop: &std::sync::atomic::AtomicBool::new(false),
+                    allow_engine_download: true,
+                    send: &|p| {
+                        if p.stage != "download" || p.completed == p.total {
+                            println!("{} {}", p.stage, p.completed)
+                        }
+                    },
+                };
+                if let Some(folder) = env::var_os("PAPER_MAKER_TEST_ARCHIVES") {
+                    engine::check_archives(Path::new(&folder), &setup)
+                } else {
+                    engine::install(&setup).unwrap()
+                }
+            })
+            .await
+            .unwrap()
+        });
+        assert_eq!(engine::inspect(None, root.path()).0.as_ref(), Some(&binary));
+        let setup = Setup {
+            root: root.path(),
+            stop: &std::sync::atomic::AtomicBool::new(false),
+            allow_engine_download: false,
+            send: &|p| {
+                if p.completed % 25 == 0 {
+                    println!("{} {}", p.stage, p.completed)
+                }
+            },
+        };
+        let chinese = env::var_os("PAPER_MAKER_TEST_CJK").is_some();
+        let mut node = Command::new("node");
+        node.args([
+            "--experimental-strip-types",
+            "../tests/render-templates.mjs",
+        ]);
+        if chinese {
+            node.arg("--chinese");
+        }
+        let output = node.output().unwrap();
+        assert!(output.status.success());
+        let samples: Vec<(String, String)> = serde_json::from_slice(&output.stdout).unwrap();
+        let images = [STANDARD.encode(include_bytes!("../../src/attention-example.png"))];
+        for (id, tex) in samples {
+            let profile = resources::Profile::from_validated(&tex).unwrap();
+            assert_eq!(profile.template, id);
+            assert_eq!(profile.chinese, chinese);
+            profile
+                .prepare(&binary, &setup)
+                .unwrap_or_else(|e| panic!("{id} preparation: {e}"));
+            let pdf = compile_local(&tex, &images, root.path(), None)
+                .unwrap_or_else(|e| panic!("{id} offline: {}", serde_json::to_string(&e).unwrap()));
+            assert!(pdf.starts_with(b"%PDF-"));
+            println!("Verified offline {id}, {} bytes", pdf.len());
+        }
     }
 
     #[test]

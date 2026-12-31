@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import type { ChatItem, WriteRequest } from './assistantWriting'
 import {
   Bookmark, CheckCircle2, ChevronDown, ChevronRight, CopyX, FilePenLine, FileText, Files, Folder, FolderPlus,
-  HardDrive, History, Settings, PanelRightClose, Plus, Search, SquareX, Upload, X,
-   FileQuestion, Trash2, ListFilter, Paperclip,
+  HardDrive, History, Settings, PanelRightClose, Plus, Search, SquareX, Upload, X, ListChecks, Pause, Play, CircleAlert,
+  FileQuestion, Trash2, ListFilter, Paperclip, Sparkles, LoaderCircle,
 } from 'lucide-vue-next'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { fileSize, isManuscript, matches, native, sampleId, useLibrary } from './library'
+import { useParseQueue } from './useParseQueue'
+import { pdfSetup } from './pdfSetup'
 import type { SettingsPage } from './preferences'
 import type { Entry } from './types'
 import { foldersOf, filesOf, fileTab, type LibrarySearch } from './catalog'
@@ -19,9 +22,19 @@ import Library from './Library.vue'
 import WritingTree from './WritingTree.vue'
 const Manuscript = defineAsyncComponent(()=>import('./Manuscript.vue'))
 const SettingsDialog = defineAsyncComponent(()=>import('./SettingsDialog.vue'))
+const ParseQueueDialog = defineAsyncComponent(()=>import('./ParseQueueDialog.vue'))
+const PdfSetupDialog = defineAsyncComponent(()=>import('./PdfSetupDialog.vue'))
 const Assistant = defineAsyncComponent(()=>import('./Assistant.vue'))
 
 const lib = useLibrary()
+const parser = useParseQueue()
+const showQueue = computed(() => native && (!!parser.jobs.size || !!parser.error))
+function queueSettings() {
+  settingsPage.value = 'mineru'
+  dialog.value = 'settings'
+}
+const library = ref<InstanceType<typeof Library>>()
+const manuscript = ref<InstanceType<typeof Manuscript>>()
 const reader = ref<InstanceType<typeof Reader>>()
 const writing = ref<InstanceType<typeof WritingTree>>()
 const reading = computed(()=>!isManuscript(lib.active) && lib.active !== 'library')
@@ -49,7 +62,52 @@ const zotero = ref(false)
 const formError = ref('')
 const newName = ref('')
 const editing = ref<Entry>()
-const assistant = ref<{mode:'ask'|'translate';page:number;context:string;selected:boolean}>()
+const assistant = ref<'ask'|'translate'>()
+const focusChat = ref(0)
+const generating = ref(new Set<string>())
+function setGenerating(id: string, busy: boolean) {
+  if (busy) generating.value.add(id)
+  else generating.value.delete(id)
+}
+const readerSelection = ref('')
+const windowWidth = ref(window.innerWidth)
+const resize = () => { windowWidth.value = window.innerWidth }
+const isWriting = computed(() => isManuscript(lib.active))
+const currentWriter = computed(() => manuscript.value?.paperId === lib.active ? manuscript.value : undefined)
+const overlayTree = computed(() => !!assistant.value && windowWidth.value < (isWriting.value ? 1600 : 1190))
+const treePopup = ref(false)
+const treeVisible = computed(() => overlayTree.value ? treePopup.value : sideOpen.value)
+function toggleTree() {
+  if (overlayTree.value) treePopup.value = !treePopup.value
+  else sideOpen.value = !sideOpen.value
+}
+watch(overlayTree, () => { treePopup.value = false })
+const chatItem = computed<ChatItem | undefined>(() => {
+  if (reading.value) return lib.current
+  if (isWriting.value) return { id:lib.active, kind:'draft', title:currentWriter.value?.title || '',
+    name:lib.activeDraft?.name || '排版样稿', summary:'' }
+  return { id:'workspace:library', kind:'library', name:'文献库', title:'', summary:'' }
+})
+const chatBusy = computed(() => !!chatItem.value && generating.value.has(chatItem.value.id))
+const aiShortcut = navigator.platform.includes('Mac') ? '⌘L' : 'Ctrl+L'
+const incoming = shallowRef<{target:string; request:WriteRequest}>()
+function transfer(target: string, request: WriteRequest) {
+  if (!lib.drafts.some(d => d.id === target)) return lib.notify('目标论文已移出，请重新选择')
+  incoming.value = {target,request}
+  void lib.open(target)
+}
+function writeReply(id: string, request: WriteRequest) {
+  if (chatItem.value?.id !== id) return
+  if (isWriting.value) currentWriter.value?.applyReply(request)
+  else writing.value?.writeToPaper(request)
+}
+function appendAssistantExcerpt(text: string) {
+  const work = lib.currentWork
+  if (!work) return
+  const prev = lib.notes[work.id] || ''
+  lib.notes[work.id] = (prev ? prev.trimEnd() + '\n\n' : '') + text.trim() + '\n'
+  lib.notify('已存入文献批注')
+}
 const tabStrip = ref<HTMLElement>()
 const tabList = ref<HTMLElement>()
 const tabMenu = ref<InstanceType<typeof ContextMenu>>()
@@ -180,13 +238,24 @@ function restoreView(state:LibrarySearch) {
   focusedWork.value=''
   lib.open('library')
 }
-function showAssistant(mode:'ask'|'translate'){
-  const r=reader.value
-  if(assistant.value?.mode===mode && assistant.value.page===r?.pageNumber && !r?.selectedText){assistant.value=undefined;return}
-  assistant.value={mode,page:r?.pageNumber||1,context:r?.selectedText||r?.pageText||'',selected:!!r?.selectedText}
+function showAssistant(mode:'ask'|'translate', forceOpen = false){
+  if (!forceOpen && assistant.value === mode) {
+    assistant.value = undefined
+    return
+  }
+  readerSelection.value = reading.value ? reader.value?.selectedText || '' : ''
+  assistant.value = mode
+  if (mode === 'ask') focusChat.value++
 }
+watch(() => reader.value?.pageNumber, () => { readerSelection.value = '' })
+watch(() => reader.value?.selectedText, text => {
+  if (text && reading.value && assistant.value) readerSelection.value = text
+})
 watch(()=>lib.active, async()=>{
-  assistant.value=undefined
+  if (assistant.value === 'translate') assistant.value = undefined
+  readerSelection.value = ''
+  treePopup.value = false
+  if (incoming.value?.target !== lib.active) incoming.value = undefined
   if(reading.value && lib.current){expanded.value.add(lib.current.project);rootOpen.value=true}
   await nextTick()
   tabStrip.value?.querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})
@@ -268,10 +337,12 @@ function keydown(e:KeyboardEvent){
   if (e.isComposing || document.querySelector('dialog[open],:popover-open')) return
   if(e.key==='Escape') {
     if(dialog.value && dialog.value!=='import' && dialog.value!=='edit') closeModal()
+    else if (treePopup.value) treePopup.value = false
     else if(assistant.value) assistant.value=undefined
     else if(searching.value) focusTree()
   }
   if((e.metaKey||e.ctrlKey) && !dialog.value){
+    if (!e.altKey && !e.shiftKey && e.key.toLowerCase()==='l') { e.preventDefault(); showAssistant('ask',true) }
     if (!e.altKey && !e.shiftKey && (e.key === ',' || e.code === 'Comma')) { e.preventDefault(); openSettings() }
     if(e.key.toLowerCase()==='n'){e.preventDefault();newPaper()}
     if(e.key.toLowerCase()==='k'){e.preventDefault();search()}
@@ -281,12 +352,14 @@ function keydown(e:KeyboardEvent){
 let unlistenSettings: Promise<UnlistenFn> | undefined
 onMounted(() => {
   lib.init()
+  window.addEventListener('resize', resize)
   window.addEventListener('keydown', keydown)
   if (native && navigator.platform.includes('Mac')) {
     unlistenSettings = listen('open-settings', () => openSettings()).catch(() => () => {})
   }
 })
 onUnmounted(() => {
+  window.removeEventListener('resize', resize)
   window.removeEventListener('keydown', keydown)
   void unlistenSettings?.then(stop => stop())
 })
@@ -295,7 +368,7 @@ onUnmounted(() => {
 <template>
   <div class="shell" @dragover="dragOver" @drop.prevent="dropped" @dragleave="!$event.relatedTarget && (dragging=false)">
     <header class="top" @contextmenu.prevent="showTabMenu($event)" @keydown.shift.f10.prevent="showTabMenu($event)">
-      <button class="brand" @click="sideOpen=!sideOpen" :aria-label="sideOpen?'隐藏文件树':'显示文件树'" :title="sideOpen?'隐藏文件树':'显示文件树'">
+      <button class="brand" @click="toggleTree" :aria-label="treeVisible?'隐藏文件树':'显示文件树'" :title="treeVisible?'隐藏文件树':'显示文件树'">
         <img src="/mark.svg" alt="">Paper Maker
       </button>
       <button class="tab lib-tab" :class="{active:lib.active==='library'}" @click="lib.open('library')">文献库</button>
@@ -316,14 +389,21 @@ onUnmounted(() => {
         </button>
       </div>
       <div class="top-actions">
+        <button v-if="showQueue && !treeVisible" class="ico" title="查看解析队列" @click="parser.panel='queue'"><ListChecks/></button>
         <button class="ico" title="搜索文献和论文  ⌘ / Ctrl K" aria-label="搜索文献和论文" @click="search"><Search/></button>
         <span></span><button class="outlined" @click="target=searchState.folder||target;openImport()"><Upload/>导入</button>
+        <button class="open-assistant" aria-label="AI 助手" :aria-expanded="assistant === 'ask'" :aria-busy="chatBusy"
+          :title="(chatBusy ? 'AI 正在回复  ' : 'AI 助手  ') + aiShortcut"
+          aria-keyshortcuts="Meta+L Control+L" @mousedown.prevent @click="showAssistant('ask')">
+          <LoaderCircle v-if="chatBusy"/><Sparkles v-else/>AI 助手
+        </button>
         <button class="open-settings" title="设置  ⌘, / Ctrl+," aria-haspopup="dialog" aria-keyshortcuts="Meta+, Control+," @click="openSettings()"><Settings/>设置</button>
       </div>
     </header>
     <ContextMenu ref="tabMenu" label="标签页操作"/>
-    <div class="body">
-      <aside class="sidebar" v-show="sideOpen">
+    <div class="body" :class="{ 'tree-overlay':overlayTree }">
+      <button v-if="overlayTree && treePopup" aria-label="收起文件树" class="tree-shade" @click="treePopup=false"/>
+      <aside class="sidebar" v-show="treeVisible">
         <div class="side-heading">
           <template v-if="!searching">
             <h1>本地文件</h1>
@@ -371,7 +451,7 @@ onUnmounted(() => {
             </section>
             <div v-if="!groups.length && !visiblePapers.length" class="no-match">未找到匹配文件</div>
           </template>
-          <WritingTree ref="writing" :papers="visiblePapers" :query="query" @reveal="revealWriting"
+          <WritingTree ref="writing" :papers="visiblePapers" :query="query" @reveal="revealWriting" @write="transfer"
             @add-folder="addProject" @import-files="target=$event;openImport()" @edit-record="editRecord" @show-folder="showLibrary('全部',$event)"/>
           <template v-if="!query">
             <section>
@@ -397,23 +477,49 @@ onUnmounted(() => {
             </section>
           </template>
         </nav>
+        <div v-if="showQueue" class="parse-dock">
+          <button class="parse-dock-open" title="查看解析队列" :aria-label="'解析队列 · '+parser.status" @click="parser.panel='queue'">
+            <CircleAlert v-if="parser.error || parser.summary.failed" class="attention"/><ListChecks v-else/>
+            <span>{{parser.status}}</span>
+            <small v-if="parser.jobs.size">{{parser.summary.done}} / {{parser.jobs.size}}</small>
+          </button>
+          <button v-if="parser.pending && !parser.error" class="ico" :title="parser.ledger.paused ? '继续解析' : '暂停后续解析'"
+            @click="parser.pause(!parser.ledger.paused)"><Play v-if="parser.ledger.paused"/><Pause v-else/></button>
+          <progress v-if="parser.pending" :value="parser.summary.done" :max="parser.jobs.size" aria-label="已完成解析"/>
+        </div>
         <button class="storage" title="查看本地存储" @click="openSettings('storage')">
           <CheckCircle2 v-if="lib.ready"/><HardDrive v-else/>本地存储<span>{{attachments.length}} 个文件 · {{ storage }}</span>
         </button>
       </aside>
       <main class="workspace">
-        <Library v-if="lib.active==='library'" v-model:state="searchState" v-model:focus-id="focusedWork" @edit="editRecord" @cite="cite"
+        <Library ref="library" v-if="lib.active==='library'" v-model:state="searchState" v-model:focus-id="focusedWork" @edit="editRecord" @cite="cite"
           @new-paper="writing?.newPaper($event)" @import-files="target=searchState.folder||'未分类';openImport($event)"/>
         <Reader v-if="lib.current && lib.currentWork" v-show="reading" ref="reader" :item="lib.current" :note="lib.notes[lib.currentWork.id]||''" @close="lib.open('library')"
-          @note="lib.notes[lib.currentWork!.id]=$event" @cite="cite(lib.currentWork.id)" @ask="showAssistant('ask')" @translate="showAssistant('translate')"/>
-        <Assistant v-if="reading && assistant && lib.current" :key="assistant.mode+assistant.page+assistant.context" v-bind="assistant" :item="lib.current" @settings="openSettings()" @close="assistant=undefined"/>
-        <Manuscript v-if="lib.activeDraft || lib.active === sampleId" :key="lib.active"
+          @note="lib.notes[lib.currentWork!.id]=$event" @cite="cite(lib.currentWork.id)" @ask="showAssistant('ask', $event)" @translate="showAssistant('translate')"
+          @settings="openSettings($event || 'ai')" @notify="lib.notify($event)"/>
+        <Manuscript ref="manuscript" v-if="lib.activeDraft || lib.active === sampleId" :key="lib.active"
           :paper-id="lib.active" :name="lib.activeDraft?.name || '排版样稿'" :sample="lib.active === sampleId"
           :items="lib.items" :pending-id="lib.pending?.target === lib.active ? lib.pending.source : ''"
+          :ai-open="!!assistant" :compact-ai="!!assistant && windowWidth < 1090"
+          :incoming="incoming?.target === lib.active ? incoming.request : undefined" @written="incoming=undefined"
+          @ask="showAssistant('ask',true)" @hide-ai="assistant=undefined"
           @consumed="lib.pending = undefined" @switch-draft="switchSample" @open="lib.open"/>
+        <KeepAlive :max="4">
+          <Assistant v-if="assistant && chatItem" :key="chatItem.id" :item="chatItem" :mode="assistant" :focus-id="focusChat"
+            :writer="currentWriter?.writingContext" :records="library?.checkedItems || []"
+            :destination="!lib.drafts.length ? '新建论文并写入' : lib.drafts.length === 1 ? '写入「'+lib.drafts[0].name+'」' : '写入论文…'"
+            :page="reader?.pageNumber || 1" :selected="reading && !!(reader?.selectedText || readerSelection)"
+            :context="reading ? reader?.selectedText || readerSelection || reader?.pageText || '' : ''"
+            :chunks="reading && assistant === 'ask' ? reader?.selectedChunks || [] : []"
+            :has-parsed="reading && !!reader?.hasParsed && !readerSelection && !reader?.selectedText && assistant === 'ask'"
+            @settings="openSettings('ai')" @write="writeReply" @activity="setGenerating"
+            @jump="reader?.jumpToBlock($event)" @uncheck="reader?.uncheckBlock($event)"
+            @clear-checked="reader?.clearChecked()" @excerpt="appendAssistantExcerpt" @close="assistant=undefined"/>
+        </KeepAlive>
       </main>
     </div>
 
+    <ParseQueueDialog v-if="parser.panel && !dialog" @configure="queueSettings"/>
     <SettingsDialog v-if="dialog==='settings'" :initial="settingsPage" :file-count="attachments.length" :size="storage"
       @cancel="closeModal" @saved="closeModal();lib.notify('设置已保存')" @library="closeModal();showLibrary()"/>
     <LibraryImport v-else-if="dialog==='import'" :initial="target" :files="importFiles" :zotero="zotero" @cancel="importFiles=undefined;closeModal()" @complete="completed"/>
@@ -440,6 +546,7 @@ onUnmounted(() => {
         </template>
       </section>
     </div>
+    <PdfSetupDialog v-if="pdfSetup" :request="pdfSetup"/>
     <div class="drag-mask" v-if="dragging"><Upload/>松开以预览导入文件</div>
     <div class="toast" v-if="lib.message" role="status">{{lib.message}}</div>
   </div>

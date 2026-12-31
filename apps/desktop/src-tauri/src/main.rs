@@ -1,31 +1,53 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod mineru;
 mod model_key;
 mod samples;
 mod typeset;
 mod zotero;
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::Serialize;
 use serde_json::{Value, json};
-use std::{fs, path::PathBuf, time::Duration};
+use std::{
+    collections::HashMap,
+    fs,
+    path::PathBuf,
+    sync::{
+        Arc, LazyLock, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 use tauri::{
     Manager,
-    ipc::{InvokeBody, Request, Response},
+    ipc::{Channel, InvokeBody, Request, Response},
 };
 
 type Result<T> = std::result::Result<T, String>;
+
+fn now_millis() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
 
 fn root(app: &tauri::AppHandle) -> Result<PathBuf> {
     app.path().app_data_dir().map_err(|e| e.to_string())
 }
 
-fn database(app: &tauri::AppHandle) -> Result<Connection> {
+pub(crate) fn database(app: &tauri::AppHandle) -> Result<Connection> {
     let dir = root(app)?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let db = Connection::open(dir.join("library.sqlite3")).map_err(|e| e.to_string())?;
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY, info TEXT, content BLOB);
-         CREATE TABLE IF NOT EXISTS library_files(id TEXT PRIMARY KEY, content BLOB NOT NULL);",
+         CREATE TABLE IF NOT EXISTS library_files(id TEXT PRIMARY KEY, content BLOB NOT NULL);
+         CREATE TABLE IF NOT EXISTS parsed_docs(blob_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL);
+         CREATE TABLE IF NOT EXISTS parsed_images(blob_id TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, content BLOB NOT NULL, PRIMARY KEY(blob_id, name));
+         CREATE TABLE IF NOT EXISTS block_translations(blob_id TEXT NOT NULL, block_id TEXT NOT NULL, lang TEXT NOT NULL, text TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(blob_id, block_id, lang));
+         CREATE TABLE IF NOT EXISTS chat_sessions(doc_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL);",
     )
     .map_err(|e| e.to_string())?;
     Ok(db)
@@ -211,8 +233,430 @@ async fn save_as(name: String, ext: &'static str, bytes: Vec<u8>) -> Result<bool
     Ok(true)
 }
 
-fn local_model(url: &reqwest::Url) -> bool {
+pub(crate) fn local_model(url: &reqwest::Url) -> bool {
     matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+}
+
+fn safe_image_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 160
+        && !name.contains(['/', '\\', '\0'])
+        && !name.starts_with('.')
+}
+
+#[tauri::command]
+fn load_parsed(app: tauri::AppHandle, blob_id: String) -> Result<Option<Value>> {
+    let db = database(&app)?;
+    let Some(doc_raw): Option<String> = db
+        .query_row(
+            "SELECT data FROM parsed_docs WHERE blob_id=?1",
+            [&blob_id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+    else {
+        return Ok(None);
+    };
+    let doc: Value = serde_json::from_str(&doc_raw).map_err(|e| e.to_string())?;
+    let mut img_stmt = db
+        .prepare("SELECT name, mime FROM parsed_images WHERE blob_id=?1")
+        .map_err(|e| e.to_string())?;
+    let images = img_stmt
+        .query_map([&blob_id], |row| {
+            Ok(json!({ "name": row.get::<_, String>(0)?, "mime": row.get::<_, String>(1)? }))
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    let mut tr_stmt = db
+        .prepare("SELECT lang, block_id, text FROM block_translations WHERE blob_id=?1")
+        .map_err(|e| e.to_string())?;
+    let mut translations: HashMap<String, HashMap<String, String>> = HashMap::new();
+    let rows = tr_stmt
+        .query_map([&blob_id], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })
+        .map_err(|e| e.to_string())?;
+    for row in rows {
+        let (lang, block_id, text) = row.map_err(|e| e.to_string())?;
+        translations.entry(lang).or_default().insert(block_id, text);
+    }
+    Ok(Some(json!({
+        "doc": doc,
+        "images": images,
+        "translations": translations,
+    })))
+}
+
+#[tauri::command(async)]
+fn list_parsed_ids(app: tauri::AppHandle) -> Result<Vec<String>> {
+    let db = database(&app)?;
+    let mut stmt = db
+        .prepare("SELECT blob_id FROM parsed_docs")
+        .map_err(|e| e.to_string())?;
+    stmt.query_map([], |row| row.get(0))
+        .and_then(|rows| rows.collect())
+        .map_err(|e| e.to_string())
+}
+
+// A worker sends one bounded frame: u32 LE header length, JSON metadata,
+// then the image bytes in order. Readers see either the previous complete
+// document or the new one, including in the event of a failed disk write.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ParseHeader {
+    blob_id: String,
+    replace: bool,
+    doc: Value,
+    images: Vec<ParseImage>,
+}
+
+#[derive(serde::Deserialize)]
+struct ParseImage {
+    name: String,
+    mime: String,
+    length: usize,
+}
+
+fn store_parsed_bundle(db: &mut Connection, frame: &[u8]) -> Result<bool> {
+    let (prefix, data) = frame.split_at_checked(4).ok_or("解析数据不完整")?;
+    let len = u32::from_le_bytes(prefix.try_into().unwrap()) as usize;
+    if len > 32 * 1024 * 1024 || data.len() > 96 * 1024 * 1024 {
+        return Err("解析结果过大".into());
+    }
+    let (meta, mut bytes) = data.split_at_checked(len).ok_or("解析数据头不完整")?;
+    let ParseHeader {
+        blob_id,
+        replace,
+        doc,
+        images,
+    } = serde_json::from_slice(meta).map_err(|_| "解析结果格式错误")?;
+    if blob_id.is_empty()
+        || blob_id.len() > 160
+        || images.len() > 80
+        || !doc["blocks"].as_array().is_some_and(|b| !b.is_empty())
+    {
+        return Err("附件编号或解析结果无效".into());
+    }
+    let text = serde_json::to_string(&doc).map_err(|e| e.to_string())?;
+    let tx = db.transaction().map_err(|e| e.to_string())?;
+    let changed = tx.execute(
+        "INSERT INTO parsed_docs(blob_id, data, updated_at) VALUES (?1, ?2, ?3)
+         ON CONFLICT(blob_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at WHERE ?4",
+        params![blob_id, text, now_millis(), replace],
+    ).map_err(|e| e.to_string())?;
+    if changed == 0 {
+        return Ok(false);
+    }
+    tx.execute("DELETE FROM parsed_images WHERE blob_id=?1", [&blob_id])
+        .map_err(|e| e.to_string())?;
+    tx.execute(
+        "DELETE FROM block_translations WHERE blob_id=?1",
+        [&blob_id],
+    )
+    .map_err(|e| e.to_string())?;
+    for image in images {
+        if !safe_image_name(&image.name)
+            || !matches!(
+                image.mime.as_str(),
+                "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+            )
+            || !(1..=12 * 1024 * 1024).contains(&image.length)
+        {
+            return Err("解析图片参数无效".into());
+        }
+        let (content, rest) = bytes
+            .split_at_checked(image.length)
+            .ok_or("解析图片不完整")?;
+        bytes = rest;
+        tx.execute(
+            "INSERT INTO parsed_images(blob_id, name, mime, content) VALUES (?1, ?2, ?3, ?4)",
+            params![blob_id, image.name, image.mime, content],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    if !bytes.is_empty() {
+        return Err("解析图片长度不匹配".into());
+    }
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+#[tauri::command(async)]
+fn save_parsed_bundle(app: tauri::AppHandle, request: Request<'_>) -> Result<bool> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("无效的解析内容".into());
+    };
+    store_parsed_bundle(&mut database(&app)?, bytes)
+}
+
+#[tauri::command]
+fn read_parsed_image(app: tauri::AppHandle, blob_id: String, name: String) -> Result<Response> {
+    if !safe_image_name(&name) {
+        return Err("无效的图片名称".into());
+    }
+    let bytes: Vec<u8> = database(&app)?
+        .query_row(
+            "SELECT content FROM parsed_images WHERE blob_id=?1 AND name=?2",
+            params![blob_id, name],
+            |row| row.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    Ok(Response::new(bytes))
+}
+
+#[tauri::command]
+fn delete_parsed(app: tauri::AppHandle, blob_id: String) -> Result<()> {
+    let mut db = database(&app)?;
+    let tx = db.transaction().map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM parsed_docs WHERE blob_id=?1", [&blob_id])
+        .map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM parsed_images WHERE blob_id=?1", [&blob_id])
+        .map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM block_translations WHERE blob_id=?1", [&blob_id])
+        .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn save_block_translations(
+    app: tauri::AppHandle,
+    blob_id: String,
+    lang: String,
+    entries: Vec<(String, String)>,
+) -> Result<()> {
+    if blob_id.is_empty() || lang.is_empty() || entries.len() > 2000 {
+        return Err("翻译缓存参数无效".into());
+    }
+    let mut db = database(&app)?;
+    let tx = db.transaction().map_err(|e| e.to_string())?;
+    let ts = now_millis();
+    for (block_id, text) in entries {
+        if block_id.is_empty() {
+            continue;
+        }
+        tx.execute(
+            "INSERT INTO block_translations(blob_id, block_id, lang, text, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(blob_id, block_id, lang) DO UPDATE SET text=excluded.text, updated_at=excluded.updated_at",
+            params![blob_id, block_id, lang, text, ts],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    tx.commit().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn load_chat_session(app: tauri::AppHandle, doc_id: String) -> Result<Option<Value>> {
+    let db = database(&app)?;
+    let raw: Option<String> = db
+        .query_row(
+            "SELECT data FROM chat_sessions WHERE doc_id=?1",
+            [&doc_id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    match raw {
+        Some(text) => Ok(Some(serde_json::from_str(&text).map_err(|e| e.to_string())?)),
+        None => Ok(None),
+    }
+}
+
+#[tauri::command]
+fn save_chat_session(app: tauri::AppHandle, doc_id: String, data: Value) -> Result<()> {
+    if doc_id.is_empty() || doc_id.len() > 160 {
+        return Err("无效的对话标识".into());
+    }
+    let text = serde_json::to_string(&data).map_err(|e| e.to_string())?;
+    if text.len() > 8 * 1024 * 1024 {
+        return Err("对话记录超出大小限制".into());
+    }
+    database(&app)?
+        .execute(
+            "INSERT INTO chat_sessions(doc_id, data, updated_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT(doc_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
+            params![doc_id, text, now_millis()],
+        )
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+static ACTIVE_CHATS: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+struct ChatGuard {
+    id: String,
+    cancelled: Arc<AtomicBool>,
+}
+
+impl ChatGuard {
+    fn register(id: String) -> Self {
+        let cancelled = Arc::new(AtomicBool::new(false));
+        if let Ok(mut map) = ACTIVE_CHATS.lock() {
+            map.insert(id.clone(), Arc::clone(&cancelled));
+        }
+        Self { id, cancelled }
+    }
+    fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::Relaxed)
+    }
+}
+
+impl Drop for ChatGuard {
+    fn drop(&mut self) {
+        if let Ok(mut map) = ACTIVE_CHATS.lock() {
+            map.remove(&self.id);
+        }
+    }
+}
+
+#[derive(Serialize, Clone)]
+#[serde(tag = "event", content = "data", rename_all = "camelCase")]
+enum ChatEvent {
+    Delta(String),
+    Done,
+}
+
+#[tauri::command]
+fn cancel_chat(request_id: String) {
+    if let Ok(map) = ACTIVE_CHATS.lock()
+        && let Some(flag) = map.get(&request_id)
+    {
+        flag.store(true, Ordering::Relaxed);
+    }
+}
+
+fn parse_sse_line(line: &str) -> Option<std::result::Result<String, bool>> {
+    let trimmed = line.trim();
+    let payload = trimmed.strip_prefix("data:")?.trim();
+    if payload.is_empty() {
+        return None;
+    }
+    if payload == "[DONE]" {
+        return Some(Err(true));
+    }
+    let data: Value = serde_json::from_str(payload).ok()?;
+    let delta = data["choices"][0]["delta"]["content"]
+        .as_str()
+        .or_else(|| data["choices"][0]["message"]["content"].as_str())
+        .filter(|s| !s.is_empty())?;
+    Some(Ok(delta.to_owned()))
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn chat_stream(
+    request_id: String,
+    base: String,
+    key: String,
+    use_stored_key: bool,
+    model: String,
+    messages: Vec<Value>,
+    on_event: Channel<ChatEvent>,
+) -> Result<String> {
+    let url = chat_endpoint(&base)?;
+    let key = if use_stored_key {
+        model_key::for_chat(&url).await?
+    } else {
+        key
+    };
+    let guard = ChatGuard::register(request_id);
+    let mut builder = reqwest::Client::builder();
+    if local_model(&url) {
+        builder = builder.no_proxy();
+    }
+    let client = builder
+        .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(120))
+        .timeout(Duration::from_secs(300))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "无法初始化网络")?;
+    let mut request = client
+        .post(url)
+        .json(&json!({"model":model,"messages":messages,"stream":true}));
+    if !key.trim().is_empty() {
+        request = request.bearer_auth(key.trim());
+    }
+    let mut response = request
+        .send()
+        .await
+        .map_err(|_| "连接失败，请检查地址、服务和网络")?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "服务返回 HTTP {}，请检查接口、密钥和模型名称",
+            response.status().as_u16()
+        ));
+    }
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if content_type.contains("application/json") {
+        let data: Value = response.json().await.map_err(|_| "接口返回的内容无法解析")?;
+        let text = data["choices"][0]["message"]["content"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .map(str::to_owned)
+            .ok_or("未返回文本，请检查接口是否兼容 Chat Completions")?;
+        let _ = on_event.send(ChatEvent::Delta(text.clone()));
+        let _ = on_event.send(ChatEvent::Done);
+        return Ok(text);
+    }
+
+    let mut buffer: Vec<u8> = Vec::new();
+    let mut full = String::new();
+    let mut done = false;
+    while !done {
+        if guard.is_cancelled() {
+            let _ = on_event.send(ChatEvent::Done);
+            return Err("已停止生成".into());
+        }
+        let Some(chunk) = response.chunk().await.map_err(|_| "流式接收中断，请重试")? else {
+            break;
+        };
+        if guard.is_cancelled() {
+            let _ = on_event.send(ChatEvent::Done);
+            return Err("已停止生成".into());
+        }
+        buffer.extend_from_slice(&chunk);
+        while let Some(pos) = buffer.iter().position(|&b| b == b'\n') {
+            let line_bytes: Vec<u8> = buffer.drain(..=pos).collect();
+            let line = String::from_utf8_lossy(&line_bytes);
+            if let Some(parsed) = parse_sse_line(&line) {
+                match parsed {
+                    Ok(piece) => {
+                        full.push_str(&piece);
+                        let _ = on_event.send(ChatEvent::Delta(piece));
+                    }
+                    Err(true) => {
+                        done = true;
+                        break;
+                    }
+                    Err(false) => {}
+                }
+            }
+        }
+    }
+    if !done && !buffer.is_empty() {
+        let tail = String::from_utf8_lossy(&buffer);
+        if let Some(Ok(piece)) = parse_sse_line(&tail) {
+            full.push_str(&piece);
+            let _ = on_event.send(ChatEvent::Delta(piece));
+        }
+    }
+    let _ = on_event.send(ChatEvent::Done);
+    if full.trim().is_empty() {
+        return Err("未返回文本，请检查接口是否兼容 Chat Completions".into());
+    }
+    Ok(full)
 }
 
 fn chat_endpoint(base: &str) -> Result<reqwest::Url> {
@@ -313,11 +757,29 @@ fn main() {
             read_blob,
             export_text,
             typeset::compile_paper,
+            typeset::setup::pdf_tool_status,
+            typeset::setup::prepare_pdf_tools,
+            typeset::setup::cancel_pdf_setup,
             save_pdf,
             save_archive,
             storage_path,
             model_key::save_model_key,
-            chat
+            model_key::save_mineru_key,
+            chat,
+            chat_stream,
+            cancel_chat,
+            mineru::mineru_parse,
+            mineru::cancel_mineru,
+            mineru::test_mineru,
+            mineru::open_mineru_token_page,
+            load_parsed,
+            list_parsed_ids,
+            save_parsed_bundle,
+            read_parsed_image,
+            delete_parsed,
+            save_block_translations,
+            load_chat_session,
+            save_chat_session
         ])
         .run(tauri::generate_context!())
         .expect("无法启动 Paper Maker");
@@ -511,5 +973,58 @@ mod tests {
         ] {
             assert!(chat_endpoint(bad).is_err());
         }
+    }
+
+    #[test]
+    fn sse_lines_extract_deltas_and_done() {
+        assert_eq!(
+            parse_sse_line(r#"data: {"choices":[{"delta":{"content":"你好"}}]}"#),
+            Some(Ok("你好".into()))
+        );
+        assert_eq!(parse_sse_line("data: [DONE]"), Some(Err(true)));
+        assert_eq!(parse_sse_line(": keepalive"), None);
+        assert_eq!(parse_sse_line(r#"data: {"choices":[{"delta":{}}]}"#), None);
+    }
+
+    #[test]
+    fn parsed_bundle_validates_images_and_preserves_translations_on_failure_or_skip() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE parsed_images(blob_id TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, content BLOB NOT NULL, PRIMARY KEY(blob_id, name));
+             CREATE TABLE parsed_docs(blob_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL);
+             CREATE TABLE block_translations(blob_id TEXT, text TEXT);",
+        ).unwrap();
+        let frame = |name: &str, text: &str, replace: bool| {
+            let meta = json!({"blobId":"b1","replace":replace,"doc":{"blocks":[text]},
+                "images":[{"name":name,"mime":"image/png","length":7}]})
+            .to_string();
+            [
+                (meta.len() as u32).to_le_bytes().as_slice(),
+                meta.as_bytes(),
+                b"PNGDATA",
+            ]
+            .concat()
+        };
+        assert!(store_parsed_bundle(&mut db, &frame("fig1.png", "old", false)).unwrap());
+        db.execute("INSERT INTO block_translations VALUES ('b1', 'cached')", [])
+            .unwrap();
+        assert!(!store_parsed_bundle(&mut db, &frame("fig2.png", "skip", false)).unwrap());
+        assert!(store_parsed_bundle(&mut db, &frame("../evil.png", "bad", true)).is_err());
+        let mut broken = frame("fig2.png", "broken", true);
+        broken.pop();
+        assert!(store_parsed_bundle(&mut db, &broken).is_err());
+        assert!(store_parsed_bundle(&mut db, &[1, 2]).is_err());
+        let read = |sql| db.query_row(sql, [], |r| r.get::<_, String>(0)).unwrap();
+        assert_eq!(read("SELECT name FROM parsed_images"), "fig1.png");
+        assert_eq!(read("SELECT text FROM block_translations"), "cached");
+        assert_eq!(
+            read("SELECT data FROM parsed_docs"),
+            r#"{"blocks":["old"]}"#
+        );
+        assert!(store_parsed_bundle(&mut db, &frame("fig2.png", "new", true)).unwrap());
+        let count: usize = db
+            .query_row("SELECT COUNT(*) FROM block_translations", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
     }
 }

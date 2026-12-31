@@ -31,14 +31,13 @@ const copy = (from, to) => {
 }
 const asset = path => copy('apps/website/'+path,path)
 let html = read('apps/website/index.html')
-// Keep new markup paired with its stylesheet and script across Pages cache updates.
-for (const name of ['styles.css', 'site.js']) {
+// Keep chapter positions in sync with both recordings across Pages cache updates.
+for (const name of ['styles.css', 'site.js', 'assets/tour.mp4', 'assets/tour-mobile.mp4', 'assets/library.webp']) {
   asset(name)
-  const revision = createHash('sha256').update(read('apps/website/' + name)).digest('hex').slice(0,12)
-  html = html.replace('"' + name + '"', '"' + name + '?v=' + revision + '"')
+  const revision = createHash('sha256').update(readFileSync(join(site,name))).digest('hex').slice(0,12)
+  html = html.replaceAll(name + '"', name + '?v=' + revision + '"')
 }
-for (const name of ['assets/mark.svg','assets/paper-flight.webp',
-  'assets/tour.mp4','assets/tour-mobile.mp4','assets/library.webp','assets/lucide-LICENSE.txt']) asset(name)
+for (const name of ['assets/mark.svg','assets/paper-flight.webp','assets/lucide-LICENSE.txt']) asset(name)
 for (const [, id] of html.matchAll(/data-template="([a-z0-9-]+)"/g)) {
   for (const ext of ['pdf','webp']) asset('assets/templates/' + id + '.' + ext)
 }

@@ -15,7 +15,7 @@ export interface MenuItem {
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 
-defineProps<{ label: string }>()
+defineProps<{ label: string; light?: boolean }>()
 const menu = ref<HTMLElement>()
 const items = shallowRef<MenuItem[]>([])
 let trigger: HTMLElement | null
@@ -92,7 +92,7 @@ defineExpose({ open, close })
 
 <template>
   <Teleport to="body">
-    <div ref="menu" class="context-menu" role="menu" :aria-label="label" popover="manual"
+    <div ref="menu" class="context-menu" :class="{ light }" role="menu" :aria-label="label" popover="manual"
       @contextmenu.stop.prevent @keydown.stop="keydown">
       <template v-for="item in items" :key="item.label">
         <div v-if="item.divider" role="separator"></div>
@@ -114,4 +114,7 @@ button.danger{color:#ff9991}
 button :deep(svg){width:16px;height:16px;color:currentColor}
 kbd{color:var(--dim);font:inherit;font-size:12px;margin-left:auto;padding-left:20px}
 [role="separator"]{height:1px;background:#44484b;margin:4px 5px}
+.context-menu.light{color-scheme:light;min-width:168px;background:#fff;color:#293749;border-color:#dfe4ea;box-shadow:0 4px 10px #13233f0b,0 12px 30px #13233f17;font-size:13px}
+.light button:hover:enabled,.light button:focus-visible{background:#eef4ff;color:#194eab;outline-color:#76a5fa}
+.light [role="separator"]{background:#e6e9ee}
 </style>
