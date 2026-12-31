@@ -146,3 +146,20 @@ svg{width:19px;height:19px;flex:none;stroke-width:1.75;vertical-align:middle}
 .tree .branch.nested>svg:first-child{cursor:pointer}
 .tree .branch.nested>svg:first-child:hover{color:var(--lime)}
 @media(min-width:1150px){.sidebar:has(+.workspace .catalog){width:clamp(258px,21vw,332px)}}
+
+/* Paper selection highlight lives in the unscoped stylesheet: ProseMirror and
+   the preview render dynamic nodes without Vue's scope attribute. */
+.sheet ::selection, .instant-stage ::selection { background-color: #dbf678; color: #191918; }
+.sheet ::-moz-selection, .instant-stage ::-moz-selection { background-color: #dbf678; color: #191918; }
+.sheet .source-link, .sheet .source-link *, .sheet .cross-link,
+.sheet .bibliography button, .sheet .bibliography button *,
+.sheet .equation-view, .sheet .equation-view * {
+  user-select: text; -webkit-user-select: text;
+}
+.sheet .source-link ::selection, .sheet .source-link *::selection,
+.sheet .cross-link::selection, .sheet .bibliography button::selection,
+.sheet .bibliography button *::selection, .sheet .equation-view *::selection {
+  background-color: #dbf678; color: #191918;
+}
+.sheet .source-link { cursor: pointer; }
+::highlight(pm-sync) { background-color: #dbf678; color: #191918; }

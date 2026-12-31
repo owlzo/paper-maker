@@ -22,6 +22,15 @@ function layout(name: string, columns: 1 | 2, header: string, bst: string, detai
   return { name, columns, header, bst, detail }
 }
 
+export function sectionTex(level: number, text: string, plain: boolean) {
+  const clamped = Math.min(6, Math.max(1, level))
+  // Map editor heading levels to LaTeX's five sectioning commands. H2 is the
+  // historical top-level section; H1 shares it because the built-in classes
+  // have no numbered command above \section.
+  const command = ['section', 'section', 'subsection', 'subsubsection', 'paragraph', 'subparagraph'][clamped - 1]
+  return '\\' + command + (plain ? '*' : '') + '{' + text + '}'
+}
+
 // Pair each immutable preamble with its own bibliography backend. Generic
 // manuscripts instead use the same ordered CSL runs as the editor.
 export const layouts = {
@@ -272,8 +281,7 @@ export function paperTex(draft: Draft, sources: Source[], bibliography: Referenc
       return text
     }
     const text = (node.content || []).map(body).join(node.type === 'doc' ? '\n\n' : '')
-    if (node.type === 'heading' && template === 'plain') return '\\section*{' + text + '}'
-    if (node.type === 'heading') return '\\section{' + text + '}'
+    if (node.type === 'heading') return sectionTex(Number(node.attrs?.level) || 2, text, template === 'plain')
     return text
   }
   const out: string[] = []

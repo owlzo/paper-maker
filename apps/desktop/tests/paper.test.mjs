@@ -143,3 +143,23 @@ test('generic typesetting follows every CSL style including inline formatting an
     }
   }
 })
+
+test('editor heading levels map to distinct LaTeX sectioning commands and stay unnumbered in plain layouts', () => {
+  const draft = blankDraft()
+  draft.doc.content = [1, 2, 3, 4, 5, 6].map(level => ({
+    type: 'heading', attrs: { level }, content: [{ type: 'text', text: 'L' + level }],
+  }))
+  const tex = paperTex({ ...draft, template: 'ieee' }, [], [])
+  for (const command of ['\section{L1}', '\section{L2}', '\subsection{L3}', '\subsubsection{L4}',
+    '\paragraph{L5}', '\subparagraph{L6}']) assert.ok(tex.includes(command), command)
+  const plain = paperTex({ ...draft, template: 'plain' }, [], [])
+  for (const command of ['\section*{L1}', '\section*{L2}', '\subsection*{L3}', '\subsubsection*{L4}',
+    '\paragraph*{L5}', '\subparagraph*{L6}']) assert.ok(plain.includes(command), command)
+  // Missing or out-of-range levels fall back to the historical section level.
+  const legacy = paperTex({ ...draft, template: 'ieee', doc: { type: 'doc', content: [{ type: 'heading', content: [{ type: 'text', text: 'Old' }] }] } }, [], [])
+  assert.ok(legacy.includes('\section{Old}'))
+  const clamped = paperTex({ ...draft, template: 'ieee', doc: { type: 'doc', content: [
+    { type: 'heading', attrs: { level: 99 }, content: [{ type: 'text', text: 'Deep' }] },
+  ] } }, [], [])
+  assert.ok(clamped.includes('\subparagraph{Deep}'))
+})

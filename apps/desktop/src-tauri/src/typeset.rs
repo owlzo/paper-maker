@@ -211,7 +211,8 @@ fn validate_commands(
                 references.insert(key);
                 tail
             }
-            "title" | "author" | "maketitle" | "section" | "textbf" | "textit" | "newline" => args,
+            "title" | "author" | "maketitle" | "section" | "subsection" | "subsubsection"
+            | "paragraph" | "subparagraph" | "textbf" | "textit" | "newline" => args,
             "IEEEauthorblockN" | "IEEEauthorblockA" | "thanks" if bst == "IEEEtran" => args,
             "address" | "sep" if bst == "elsarticle-num" => args,
             "institute" | "and" if bst == "splncs04" => args,
