@@ -4,10 +4,11 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { EditorContent, Node as EditorNode, useEditor, type Editor, type JSONContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import { closeHistory } from '@tiptap/pm/history'
+import { TextSelection } from '@tiptap/pm/state'
 import {
   ArrowDown, ArrowLeft, ArrowUp, Bold, BookOpenText, Check, Eye, LoaderCircle, ChevronDown,
-  Download, FileText, Heading2, Italic, Link2, Locate, Plus, Quote, Redo2, Search, Undo2,
-  X, PanelRight, PenLine, Image as ImageIcon, Radical, Table2, Pencil, Trash2, TriangleAlert,
+  Download, FileText, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Italic, Link2, Locate, Pilcrow, Plus, Quote, Redo2, Search, Undo2,
+  X, PanelRight, PenLine, Image as ImageIcon, Radical, SlidersHorizontal, Table2, Pencil, Trash2, TriangleAlert,
 } from 'lucide-vue-next'
 import type { Entry as Work } from './types'
 
@@ -17,6 +18,10 @@ import { resolvedDraft, resolveSources } from './referenceLinks'
 import CitationPicker from './CitationPicker.vue'
 import { formatCitations, styles, savedStyle, citationAttribution, citationNotices, type Source, type Style } from './citations'
 import { blankDraft, exampleDraft, hasExample, source, citationNode, paperTex, layouts, savedTemplate, type Template, type Draft } from './paper'
+import {
+  LAYOUT_FIELDS, effectiveLayout, editorVars, savedLayout, type LayoutPreset, type LayoutTokens, type LayoutValue,
+} from './layoutTokens'
+import { mapSelection } from './selectionSync'
 import TemplatePicker from './TemplatePicker.vue'
 import LivePreview from './LivePreview.vue'
 import { renderPaper } from './renderPaper'
@@ -29,6 +34,7 @@ const CrossReferencePicker = defineAsyncComponent(() => import('./CrossReference
 const ElementDialog = defineAsyncComponent(() => import('./ElementDialog.vue'))
 
 const ProofView = defineAsyncComponent(() => import('./ProofView.vue'))
+const LayoutWorkbench = defineAsyncComponent(() => import('./LayoutWorkbench.vue'))
 const native = isTauri()
 const props = defineProps<{ paperId: string; name: string; items: Work[]; pendingId: string; sample: boolean }>()
 const emit = defineEmits<{ consumed: []; open: [id: string]; switchDraft: [] }>()
@@ -90,8 +96,120 @@ const search = ref<HTMLInputElement>()
 const query = ref('')
 const references = ref<HTMLElement>()
 const cited = shallowRef<Source[]>([])
-const outline = shallowRef<{ pos: number; text: string }[]>([])
+const outline = shallowRef<{ pos: number; text: string; level: number }[]>([])
 const wordCount = ref(0)
+const headingMenu = ref<HTMLDetailsElement>()
+const headingOptions = [
+  { level: 0, label: '正文', note: '普通段落' },
+  { level: 1, label: '一级标题', note: 'H1 · 篇级' },
+  { level: 2, label: '二级标题', note: 'H2 · 节' },
+  { level: 3, label: '三级标题', note: 'H3 · 小节' },
+  { level: 4, label: '四级标题', note: 'H4 · 次小节' },
+  { level: 5, label: '五级标题', note: 'H5 · 段落' },
+  { level: 6, label: '六级标题', note: 'H6 · 小段落' },
+]
+const headingIcons = { 0: Pilcrow, 1: Heading1, 2: Heading2, 3: Heading3, 4: Heading4, 5: Heading5, 6: Heading6 }
+// Tiptap's editor object is not reactive. A counter bumped on every selection
+// or document transaction gives computed states a dependency to recompute on.
+const selectionTick = ref(0)
+function bumpSelection() { selectionTick.value++ }
+function headingLevels(e: Editor) {
+  const { from, to, empty } = e.state.selection
+  const levels = new Set<number>()
+  e.state.doc.nodesBetween(from, empty ? from : to, node => {
+    if (node.type.name === 'heading') levels.add(Math.min(6, Math.max(1, Number(node.attrs.level) || 2)))
+    return true
+  })
+  if (!levels.size) {
+    const $from = e.state.doc.resolve(from)
+    for (let d = $from.depth; d > 0; d--) {
+      const node = $from.node(d)
+      if (node.type.name === 'heading') { levels.add(Math.min(6, Math.max(1, Number(node.attrs.level) || 2))); break }
+    }
+  }
+  return levels
+}
+const activeLevels = computed(() => {
+  selectionTick.value
+  const e = editor.value
+  return e ? headingLevels(e) : new Set<number>()
+})
+const activeLevel = computed(() => {
+  const levels = activeLevels.value
+  return levels.size === 1 ? [...levels][0] : -1
+})
+const levelName = computed(() => activeLevel.value === -1 ? '混合' : activeLevel.value ? 'H' + activeLevel.value : '正文')
+const headingIcon = computed(() => headingIcons[(activeLevel.value > 0 ? activeLevel.value : 0) as keyof typeof headingIcons])
+const formatState = computed(() => {
+  selectionTick.value
+  const e = editor.value
+  return {
+    bold: !!e?.isActive('bold'), italic: !!e?.isActive('italic'),
+    canUndo: !!e?.can().undo(), canRedo: !!e?.can().redo(),
+  }
+})
+// The editor selection mirrored onto the instant preview. Only non-empty
+// selections inside the document body are published. A drag fires many
+// selection updates, so publish at most once per animation frame.
+const previewSelection = shallowRef<ReturnType<typeof mapSelection>>([])
+let selectionFrame = 0
+function publishPreviewSelection() {
+  selectionFrame = 0
+  const e = editor.value
+  if (!e || proof.value) { if (previewSelection.value.length) previewSelection.value = []; return }
+  const { from, to, empty } = e.state.selection
+  if (empty) { if (previewSelection.value.length) previewSelection.value = []; return }
+  // Map straight from the live ProseMirror doc; toJSON() on every frame was
+  // needlessly copying the whole manuscript while the user drags.
+  previewSelection.value = mapSelection(e.state.doc, from, to)
+}
+function syncPreviewSelection() {
+  if (selectionFrame) return
+  selectionFrame = window.requestAnimationFrame(publishPreviewSelection)
+}
+onBeforeUnmount(() => { if (selectionFrame) window.cancelAnimationFrame(selectionFrame) })
+
+// Chromium/WebView2 keeps the drag's focus at offset 1 when a right-to-left
+// drag leaves the paragraph past its first glyph, so the first letter never
+// gets selected even though the pointer is far to its left. Once the drag
+// ends, extend a selection that stopped at the first character to offset 0.
+function repairFirstCharSelection(event: MouseEvent) {
+  if (event.button !== 0) return
+  const e = editor.value
+  const root = e?.view.dom
+  if (!root) return
+  const selection = window.getSelection()
+  if (!selection?.rangeCount || selection.isCollapsed) return
+  const focusNode = selection.focusNode
+  if (!focusNode || !root.contains(focusNode)) return
+  if (focusNode.nodeType !== Node.TEXT_NODE || selection.focusOffset !== 1) return
+  if (selection.anchorOffset <= 1 || selection.anchorNode !== focusNode) return
+  const first = document.createRange()
+  first.setStart(focusNode, 0)
+  first.setEnd(focusNode, 1)
+  const box = first.getBoundingClientRect()
+  if (!box.width || event.clientX >= box.left + box.width / 2) return
+  // Extend to the start of the first character while keeping the anchor.
+  selection.setBaseAndExtent(selection.anchorNode!, selection.anchorOffset, focusNode, 0)
+  const { anchor, head } = e.state.selection
+  const start = Math.min(anchor, head) - 1
+  if (start < 0) return
+  // Rebuild the selection with the same anchor and the head one position
+  // earlier so ProseMirror (and the synced preview highlight) see it too.
+  e.view.dispatch(e.state.tr.setSelection(TextSelection.create(e.state.doc, anchor, start)))
+}
+document.addEventListener('mouseup', repairFirstCharSelection)
+onBeforeUnmount(() => document.removeEventListener('mouseup', repairFirstCharSelection))
+function closeHeading() {
+  if (headingMenu.value) headingMenu.value.open = false
+}
+function setHeading(level: number) {
+  const e = editor.value
+  if (!e) return
+  closeHeading()
+  if (!level) e.chain().focus().setParagraph().run()
+  else e.chain().focus().setHeading({ level: level as 1 | 2 | 3 | 4 | 5 | 6 }).run()
+}
 
 function loadDraft(): Draft {
   try {
@@ -133,6 +251,33 @@ const style = ref<Style>(initial.style)
 const template = ref(initial.template)
 const front = ref(initial.front)
 const layout = computed(() => layouts[template.value])
+const layoutOverrides = ref<LayoutTokens>(savedLayout(initial.layout))
+const workbenchOpen = ref(false)
+const layoutStyle = computed(() => editorVars(effectiveLayout(template.value, layoutOverrides.value)))
+function updateLayout(key: string, value: LayoutValue) {
+  layoutOverrides.value = { ...layoutOverrides.value, [key]: value }
+}
+function resetLayout(key: string) {
+  const next = { ...layoutOverrides.value }
+  delete next[key]
+  layoutOverrides.value = next
+}
+function resetAllLayout() {
+  layoutOverrides.value = {}
+}
+function applyLayoutPreset(preset: LayoutPreset) {
+  if (!Object.hasOwn(layouts, preset.base)) return
+  // Apply the tokens after the template watch has cleared previous overrides.
+  const base = preset.base as Template
+  if (template.value === base) layoutOverrides.value = savedLayout(preset.tokens)
+  else {
+    template.value = base
+    nextTick(() => { layoutOverrides.value = savedLayout(preset.tokens) })
+  }
+}
+watch(template, (next, previous) => {
+  if (previous !== undefined) layoutOverrides.value = {}
+})
 const layoutPicker = ref<InstanceType<typeof TemplatePicker>>()
 const proofTemplate = ref<Template>(initial.template)
 const trial = ref(false)
@@ -183,8 +328,17 @@ const Citation = EditorNode.create({
       dom.type = 'button'
       dom.className = 'source-link'
       dom.contentEditable = 'false'
-      dom.onmousedown = e => e.preventDefault()
-      dom.onclick = () => { if (byId.value.has(id)) emit('open', byId.value.get(id)!.id) }
+      // Let a drag select the chip text like the surrounding prose; a plain
+      // click still opens the item, so reverse selections that cross a citation
+      // stay highlighted instead of stopping at the atom.
+      dom.onclick = () => {
+        if (window.getSelection()?.toString().trim()) return
+        if (byId.value.has(id)) emit('open', byId.value.get(id)!.id)
+      }
+      // A drag that starts on the chip must select text, not start a native
+      // link/button drag; mousedown itself is not cancelled so the browser can
+      // anchor a selection at the press point.
+      dom.ondragstart = e => e.preventDefault()
       const stop = watchEffect(() => {
         const work = labels.value.get(id)
         if (!work) dom.textContent = node.attrs.title
@@ -199,7 +353,7 @@ const Citation = EditorNode.create({
         dom.title = work?.missing ? '文献已移出资料库' : work?.title ?? ''
         dom.disabled = !!work?.missing
       })
-      return { dom, destroy: stop, stopEvent: () => true }
+      return { dom, destroy: stop, stopEvent: (event: Event) => event.type === 'click' }
     }
   },
 })
@@ -210,7 +364,7 @@ function indexDocument(view: DocumentView) {
   const headings: typeof outline.value = []
   view.state.doc.descendants((node, pos) => {
     if (node.type.name === 'citation') order.set(node.attrs.id, node.attrs as Source)
-    if (node.type.name === 'heading') headings.push({ pos: pos + 1, text: node.textContent || '未命名小节' })
+    if (node.type.name === 'heading') headings.push({ pos: pos + 1, text: node.textContent || '未命名小节', level: Number(node.attrs.level) || 2 })
   })
   const next = Array.from(order.values())
   if (next.length !== cited.value.length || next.some((item,i) => item !== cited.value[i])) cited.value = next
@@ -224,6 +378,7 @@ function snapshot(view: DocumentView): Draft {
   return {
     title: title.value, style: style.value, template: template.value, front: front.value,
     doc: view.getJSON(), cursor: view.state.selection.head,
+    layout: Object.keys(layoutOverrides.value).length ? { ...layoutOverrides.value } : undefined,
   }
 }
 function persist(view: DocumentView) {
@@ -238,6 +393,23 @@ function persist(view: DocumentView) {
     saveError.value = '本地保存失败，请导出备份'
   }
 }
+// Typing fires onUpdate per keystroke. The live draft must still update every
+// time (the preview reads it), but the localStorage/Dexie write can follow at
+// a calmer cadence; a trailing call keeps the final keystroke safe.
+let persistTimer = 0
+function schedulePersist(view: DocumentView) {
+  try {
+    liveDraft.value = snapshot(view)
+  } catch { saveError.value = '本地保存失败，请导出备份'; return }
+  if (persistTimer) window.clearTimeout(persistTimer)
+  persistTimer = window.setTimeout(() => {
+    persistTimer = 0
+    if (editor.value) persist(editor.value)
+  }, 320)
+}
+onBeforeUnmount(() => {
+  if (persistTimer) { window.clearTimeout(persistTimer); persistTimer = 0 }
+})
 
 // Persist the insertion point before useEditor disposes its view on unmount.
 onBeforeUnmount(() => {
@@ -368,7 +540,7 @@ const editor = useEditor({
   content: initial.doc,
   extensions: [
     StarterKit.configure({
-      heading: { levels: [2] }, link: false, underline: false, strike: false,
+      heading: { levels: [1, 2, 3, 4, 5, 6] }, link: false, underline: false, strike: false,
       code: false, codeBlock: false, blockquote: false, horizontalRule: false,
       bulletList: false, orderedList: false, listItem: false, listKeymap: false,
     }),
@@ -383,6 +555,11 @@ const editor = useEditor({
         if (editor.value) persist(editor.value)
         return true
       }
+      // Ctrl+Alt+1…6 sets a heading level; Ctrl+Alt+0 returns to body text.
+      if ((event.ctrlKey || event.metaKey) && event.altKey && /^[0-6]$/.test(event.key)) {
+        setHeading(Number(event.key))
+        return true
+      }
       return false
     },
   },
@@ -390,11 +567,15 @@ const editor = useEditor({
     if (desk.value && !props.pendingId) desk.value.scrollTop = lib.scrollPositions.get(paperId) || 0
     editorReady.value = true
     trackScroll()
+    bumpSelection()
   },
   onUpdate: ({ editor: e }) => {
     indexDocument(e)
-    persist(e)
+    schedulePersist(e)
+    bumpSelection()
   },
+  onSelectionUpdate: () => { bumpSelection(); syncPreviewSelection() },
+  onTransaction: () => bumpSelection(),
 })
 
 watch(editor, e => {
@@ -406,7 +587,7 @@ watch(editor, e => {
   e.commands.setTextSelection(initial.cursor ?? cursor)
   if (!saveError.value) persist(e)
 })
-watch([title, style, template, front], () => {
+watch([title, style, template, front, layoutOverrides], () => {
   if (editor.value) persist(editor.value)
   exportError.value = ''
 }, { deep: true })
@@ -469,7 +650,11 @@ function markdown(node: JSONContent, figures = { count: 0 }): string {
     return body
   }
   const body = (node.content ?? []).map(child => markdown(child, figures)).join(node.type === 'doc' ? '\n\n' : '')
-  return node.type === 'heading' ? '## ' + body : body
+  if (node.type === 'heading') {
+    const level = Math.min(6, Math.max(1, Number(node.attrs?.level) || 2))
+    return '#'.repeat(level) + ' ' + body
+  }
+  return body
 }
 
 function paperText() {
@@ -492,6 +677,7 @@ function closeMenu() {
 }
 function closeOutside(event: Event) {
   if (exportMenu.value?.open && !exportMenu.value.contains(event.target as Node)) closeMenu()
+  if (headingMenu.value?.open && !headingMenu.value.contains(event.target as Node)) closeHeading()
 }
 document.addEventListener('pointerdown', closeOutside)
 document.addEventListener('focusin', closeOutside)
@@ -583,12 +769,24 @@ function backToEdit(apply = false) {
     </div>
     <div v-if="editor && !proof" class="writing-tools" :inert="compiling">
       <div class="format-actions" aria-label="手稿工具栏">
-        <button type="button" title="撤销" :disabled="!editor.can().undo()" @click="editor.chain().focus().undo().run()"><Undo2 /></button>
-        <button type="button" title="重做" :disabled="!editor.can().redo()" @click="editor.chain().focus().redo().run()"><Redo2 /></button>
+        <button type="button" title="撤销" :disabled="!formatState.canUndo" @click="editor.chain().focus().undo().run()"><Undo2 /></button>
+        <button type="button" title="重做" :disabled="!formatState.canRedo" @click="editor.chain().focus().redo().run()"><Redo2 /></button>
         <i />
-        <button type="button" title="小节标题" :aria-pressed="editor.isActive('heading')" @click="editor.chain().focus().toggleHeading({ level: 2 }).run()"><Heading2 /></button>
-        <button type="button" title="加粗" :aria-pressed="editor.isActive('bold')" @click="editor.chain().focus().toggleBold().run()"><Bold /></button>
-        <button type="button" title="斜体" :aria-pressed="editor.isActive('italic')" @click="editor.chain().focus().toggleItalic().run()"><Italic /></button>
+        <details ref="headingMenu" class="heading-menu" @keydown.esc="closeHeading">
+          <summary title="段落样式" aria-label="段落样式">
+            <component :is="headingIcon" :class="'level-icon-' + activeLevel"/>
+            <span v-if="activeLevel <= 0" class="level-text">{{ levelName }}</span>
+            <ChevronDown/>
+          </summary>
+          <div>
+            <button v-for="item in headingOptions" :key="item.level" type="button" :aria-pressed="activeLevel === item.level"
+              :class="'heading-' + item.level" @mousedown.prevent @click="setHeading(item.level)">
+              <span>{{ item.label }}</span><small>{{ item.note }}</small><Check v-if="activeLevel === item.level"/>
+            </button>
+          </div>
+        </details>
+        <button type="button" title="加粗" :aria-pressed="formatState.bold" @click="editor.chain().focus().toggleBold().run()"><Bold /></button>
+        <button type="button" title="斜体" :aria-pressed="formatState.italic" @click="editor.chain().focus().toggleItalic().run()"><Italic /></button>
         <i />
         <button type="button" class="cite-action" title="插入引用" aria-label="插入引用" @click="showPicker"><Quote /> <span>引用</span></button>
         <button v-for="b in insertButtons" :key="b.kind" class="insert-element" type="button"
@@ -601,6 +799,10 @@ function backToEdit(apply = false) {
       <div class="output-actions">
         <CitationPicker v-model="style" :sources="sources" :fallback="fallback" :bst="layout.bst" />
         <TemplatePicker ref="layoutPicker" v-model="template" :native="native" :citation-name="styles[style].short" @preview="typeset"/>
+        <button type="button" class="workbench-toggle" :aria-pressed="workbenchOpen" aria-label="版式工作台"
+          :title="workbenchOpen ? '收起版式工作台' : '打开版式工作台，调整字体、字号、行距与页边距'" @click="workbenchOpen = !workbenchOpen">
+          <SlidersHorizontal/><span>版式</span><i v-if="Object.keys(layoutOverrides).length">{{ Object.keys(layoutOverrides).length }}</i>
+        </button>
         <button type="button" class="toggle-preview" :aria-pressed="showPreview" aria-label="实时预览"
           :title="showPreview ? '收起实时预览' : '打开实时预览'" @click="showPreview = !showPreview"><PanelRight/><span>实时预览</span></button>
         <details ref="exportMenu" class="export-menu" @keydown.esc="closeMenu">
@@ -620,8 +822,7 @@ function backToEdit(apply = false) {
     </aside>
     <ProofView v-if="proof" :bytes="proof" @error="exportError = $event"/>
     <div v-show="!proof" ref="panels" class="panels" :class="{ paired: showPreview, dragging }"
-      :style="{ '--split': split + '%' }" :inert="compiling">
-      <div class="editor-panel">
+      :style="{ '--split': split + '%' }" :inert="compiling">      <div class="editor-panel">
         <div class="draft-context">
           <span class="draft-info"><PenLine/><b :title="name">{{ sample ? '英文样稿' : name }}</b><span> · {{ count }} · {{ bibliography.length }} 篇引用</span></span>
           <button v-if="sample || canSample" type="button" :disabled="!!saveError || exporting" @click="emit('switchDraft')">
@@ -629,7 +830,8 @@ function backToEdit(apply = false) {
           </button>
         </div>
         <div ref="desk" class="writing-desk" @scroll.passive="trackScroll" @drop.capture="dropImage">
-          <article class="sheet" :class="{ conference: !showPreview && layout.columns === 2 }" :data-template="template">
+          <article class="sheet" :class="{ conference: !showPreview && layout.columns === 2, 'custom-layout': Object.keys(layoutOverrides).length > 0 }"
+            :data-template="template" :style="layoutStyle">
             <div class="draft-title" :data-mirror="title + ' '">
               <textarea v-model="title" aria-label="手稿标题" rows="1" placeholder="未命名手稿" @keydown.enter="onTitleEnter" />
             </div>
@@ -669,13 +871,18 @@ function backToEdit(apply = false) {
           @keydown.home.prevent="setSplit(36)" @keydown.end.prevent="setSplit(64)"/>
         <LivePreview :draft="previewDraft" :sources="sources" :references="bibliography" :chinese="chinese"
           :targets="targets" :broken="!!brokenCount"
-          :progress="progress" :paused="!!proof || compiling" @expand="typeset()"/>
+          :progress="progress" :paused="!!proof || compiling" :selection="previewSelection" @expand="typeset()"/>
       </template>
+      <LayoutWorkbench v-if="!proof" :open="workbenchOpen" :template="template"
+        :tokens="effectiveLayout(template, layoutOverrides)" :overrides="layoutOverrides"
+        @update="updateLayout" @reset="resetLayout" @reset-all="resetAllLayout" @apply-preset="applyLayoutPreset"
+        @close="workbenchOpen = false"/>
     </div>
-    <div v-if="compiling" class="compile-mask" role="status"><LoaderCircle/> 正在本机排版…</div>
-    <div v-if="!proof" class="writing-status" :inert="compiling">
+    <div v-if="compiling" class="compile-mask" role="status"><LoaderCircle/> 正在本机排版…</div>    <div v-if="!proof" class="writing-status" :inert="compiling">
       <div class="section-list" aria-label="手稿大纲">
-        <button v-for="heading in outline" :key="heading.pos" type="button" @click="goTo(heading.pos)">{{ heading.text }}</button>
+        <button v-for="heading in outline" :key="heading.pos" type="button" :data-level="heading.level"
+          :title="heading.level === 1 ? '一级标题' : heading.level === 2 ? '二级标题' : heading.level === 3 ? '三级标题' : heading.level === 4 ? '四级标题' : heading.level === 5 ? '五级标题' : '六级标题'"
+          @click="goTo(heading.pos)">{{ heading.text }}</button>
         <button v-if="bibliography.length" type="button" @click="references?.scrollIntoView({ behavior: 'smooth' })">参考文献</button>
       </div>
       <span class="layout-note">{{ layout.bst ? '投稿 PDF 按模板编号' : 'PDF 沿用当前引用样式' }}</span>
@@ -757,6 +964,27 @@ function backToEdit(apply = false) {
 .manuscript button:disabled { opacity: .42; cursor: default; }
 .manuscript button:hover:enabled { background: #ffffff11; }
 .manuscript button[aria-pressed=true] { background: #c2ee321c; color: var(--accent); }
+.writing-tools button.workbench-toggle { font-size: 13px; background: #232627; border: 1px solid #3d4143; }
+.writing-tools button.workbench-toggle[aria-pressed=true] { background: #c2ee3215; border-color: #c2ee3245; color: var(--accent); }
+.workbench-toggle i { font-style: normal; font-size: 11px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #1c220e; display: inline-flex; align-items: center; justify-content: center; }
+/* Layout tokens set from the workbench drive the editor sheet. */
+.sheet.custom-layout { font-family: var(--pm-body-font, "Times New Roman", "Songti SC", "STSong", "SimSun", serif); font-size: var(--pm-body-size, 16px); line-height: var(--pm-body-lh, 1.95); }
+.sheet.custom-layout .draft-title textarea, .sheet.custom-layout .draft-title::after {
+  font-size: var(--pm-title-size, clamp(23px, 3.5cqw, 32px)); font-weight: var(--pm-title-weight, 700); font-style: var(--pm-title-style, normal); text-align: var(--pm-title-align, left); margin-bottom: var(--pm-title-mb, 12px);
+}
+.sheet.custom-layout .byline { font-size: var(--pm-author-size, 1.08em); text-align: var(--pm-author-align, left); font-style: var(--pm-author-style, normal); margin-bottom: var(--pm-author-mb, 18px); }
+.sheet.custom-layout .preface, .sheet.custom-layout .paper-meta { font-size: var(--pm-abstract-size, .96em); line-height: var(--pm-abstract-lh, 1.5); margin-bottom: var(--pm-abstract-mb, 18px); }
+.sheet.custom-layout .draft-body :deep(.tiptap p) { margin: var(--pm-para-gap, .55em) 0; text-align: var(--pm-body-align, justify); text-indent: var(--pm-first-indent, 0); }
+.sheet.custom-layout .bibliography { font-size: var(--pm-ref-size, 15px); line-height: var(--pm-ref-lh, 1.55); }
+.sheet.custom-layout :deep(.article-figure figcaption), .sheet.custom-layout :deep(.article-table figcaption) { font-size: var(--pm-caption-size, .9em); }
+.sheet.custom-layout :deep(.paper-table) { font-size: var(--pm-table-size, .9em); }
+.sheet.custom-layout .draft-body :deep(.tiptap h1) { font-size: var(--pm-h1-size, 1.5em); font-weight: var(--pm-h1-weight, 700); font-style: var(--pm-h1-style, normal); margin: var(--pm-h1-mt, 1.1em) 0 var(--pm-h1-mb, .35em); text-align: var(--pm-h1-align, left); }
+.sheet.custom-layout .draft-body :deep(.tiptap h2) { font-size: var(--pm-h2-size, 1.27em); font-weight: var(--pm-h2-weight, 700); font-style: var(--pm-h2-style, normal); margin: var(--pm-h2-mt, 1.25em) 0 var(--pm-h2-mb, .35em); text-align: var(--pm-h2-align, left); }
+.sheet.custom-layout .draft-body :deep(.tiptap h3) { font-size: var(--pm-h3-size, 1.12em); font-weight: var(--pm-h3-weight, 700); font-style: var(--pm-h3-style, normal); margin: var(--pm-h3-mt, 1.1em) 0 var(--pm-h3-mb, .35em); text-align: var(--pm-h3-align, left); }
+.sheet.custom-layout .draft-body :deep(.tiptap h4) { font-size: var(--pm-h4-size, 1em); font-weight: var(--pm-h4-weight, 700); font-style: var(--pm-h4-style, normal); margin: var(--pm-h4-mt, 1.1em) 0 var(--pm-h4-mb, .35em); text-align: var(--pm-h4-align, left); }
+.sheet.custom-layout .draft-body :deep(.tiptap h5) { font-size: var(--pm-h5-size, .95em); font-weight: var(--pm-h5-weight, 700); font-style: var(--pm-h5-style, normal); margin: var(--pm-h5-mt, 1.1em) 0 var(--pm-h5-mb, .35em); text-align: var(--pm-h5-align, left); }
+.sheet.custom-layout .draft-body :deep(.tiptap h6) { font-size: var(--pm-h6-size, .9em); font-weight: var(--pm-h6-weight, 700); font-style: var(--pm-h6-style, normal); margin: var(--pm-h6-mt, 1.1em) 0 var(--pm-h6-mb, .35em); text-align: var(--pm-h6-align, left); }
+.sheet.custom-layout { padding-top: var(--pm-page-mt, clamp(40px, 5cqw, 64px)); padding-bottom: var(--pm-page-mb, clamp(48px, 8cqw, 108px)); padding-left: var(--pm-page-ml, clamp(36px, 7cqw, 90px)); padding-right: var(--pm-page-mr, clamp(36px, 7cqw, 90px)); }
 .manuscript button:focus-visible { outline: 1px solid var(--accent); }
 .manuscript svg { flex-shrink: 0; width: 17px; height: 17px; stroke-width: 1.7; }
 .writing-tools, .format-actions, .writing-status, .section-list, .save-state {
@@ -790,6 +1018,12 @@ function backToEdit(apply = false) {
   text-overflow: ellipsis;
   overflow: hidden;
 }
+.section-list button[data-level="1"] { font-weight: 700; }
+.section-list button[data-level="2"] { font-weight: 600; }
+.section-list button[data-level="3"] { padding-left: 18px; }
+.section-list button[data-level="4"] { padding-left: 27px; }
+.section-list button[data-level="5"] { padding-left: 36px; }
+.section-list button[data-level="6"] { padding-left: 45px; font-style: italic; }
 .save-state { gap: 5px; white-space: nowrap; }
 .save-state svg { width: 15px; color: var(--accent); }
 .save-state.error { color: #ffb18d; }
@@ -835,13 +1069,26 @@ function backToEdit(apply = false) {
   letter-spacing: .02em;
 }
 .auto-field::after, .draft-title::after { content: attr(data-mirror); visibility: hidden; }
-.draft-body :deep(.tiptap) { outline: none; min-height: 15em; caret-color: #262726; }
+.draft-body :deep(.tiptap) { outline: none; min-height: 15em; caret-color: #262726; user-select: text; -webkit-user-select: text; }
 .draft-body :deep(.tiptap p) { margin: .55em 0; text-align: justify; }
 .draft-body :deep(.tiptap h2), .bibliography h2 {
   font: 700 1.27em/1.5 "Times New Roman", "Songti SC", "STSong", "SimSun", serif;
   margin: 1.25em 0 .35em;
   scroll-margin-top: 26px;
 }
+.draft-body :deep(.tiptap h1), .draft-body :deep(.tiptap h3),
+.draft-body :deep(.tiptap h4), .draft-body :deep(.tiptap h5),
+.draft-body :deep(.tiptap h6) {
+  font-family: "Times New Roman", "Songti SC", "STSong", "SimSun", serif;
+  margin: 1.1em 0 .35em;
+  line-height: 1.45;
+  scroll-margin-top: 26px;
+}
+.draft-body :deep(.tiptap h1) { font-size: 1.5em; font-weight: 700; }
+.draft-body :deep(.tiptap h3) { font-size: 1.12em; font-weight: 700; }
+.draft-body :deep(.tiptap h4) { font-size: 1em; font-weight: 700; }
+.draft-body :deep(.tiptap h5) { font-size: .95em; font-weight: 700; }
+.draft-body :deep(.tiptap h6) { font-size: .9em; font-weight: 700; font-style: italic; }
 .draft-body :deep(.source-link) {
   appearance: none;
   font: 600 .88em/1.15 "Times New Roman", "Songti SC", "SimSun", serif;
@@ -853,10 +1100,13 @@ function backToEdit(apply = false) {
   background: #e9f5b2;
   vertical-align: .12em;
   cursor: pointer;
+  user-select: text;
+  -webkit-user-select: text;
 }
 .draft-body :deep(.source-link:hover), .draft-body :deep(.source-link.ProseMirror-selectednode) { background: var(--accent); }
 .draft-body :deep(.source-link:disabled) { color: #713614; background: #ffe3ce; }
-.draft-body :deep(.tiptap ::selection), .draft-title textarea::selection { background: #dbf678; }
+/* Paper selection and highlight styles are deliberately unscoped in
+   style.css so they also reach ProseMirror's dynamically rendered nodes. */
 .bibliography { font-size: 15px; margin-top: 26px; padding-top: 17px; border-top: 1px solid #b1b3ab; }
 .bibliography h2 { margin-top: 0; }
 .bibliography button {
@@ -924,6 +1174,25 @@ function backToEdit(apply = false) {
 .export-menu summary svg:last-child { width: 13px; }
 .export-menu div { position: absolute; top: 37px; right: 0; background: #232628; padding: 6px; border: 1px solid #484b4d; box-shadow: 0 12px 36px #0006; border-radius: 8px; }
 .export-menu button { justify-content: start; width: 100%; padding: 0 12px; }
+.heading-menu { position: relative; z-index: 4; }
+.heading-menu summary { cursor: pointer; list-style: none; border-radius: 5px; padding: 4px 6px; display: inline-flex; align-items: center; gap: 4px; height: 32px; font: inherit; color: inherit; }
+.heading-menu summary::-webkit-details-marker { display: none; }
+.heading-menu summary:hover, .heading-menu[open] summary { background: #ffffff12; }
+.heading-menu summary svg:first-child { width: 17px; height: 17px; stroke-width: 1.7; }
+.heading-menu summary svg:last-child { width: 13px; height: 13px; }
+.heading-menu summary span { font-size: 12px; }
+.heading-menu > div { position: absolute; top: 37px; left: 0; min-width: 186px; background: #232628; padding: 6px; border: 1px solid #484b4d; box-shadow: 0 12px 36px #0006; border-radius: 8px; display: grid; gap: 2px; }
+.heading-menu button { justify-content: start; width: 100%; padding: 7px 10px; height: auto; }
+.heading-menu button small { color: #9da1a2; font-size: 11px; margin-left: auto; }
+.heading-menu button[aria-pressed=true] { color: var(--accent); }
+.heading-menu button.heading-0 span { font-weight: 400; }
+.heading-menu button.heading-1 span { font-size: 18px; font-weight: 700; }
+.heading-menu button.heading-2 span { font-size: 16px; font-weight: 700; }
+.heading-menu button.heading-3 span { font-size: 15px; font-weight: 700; }
+.heading-menu button.heading-4 span { font-size: 14px; font-weight: 700; }
+.heading-menu button.heading-5 span { font-size: 13px; font-weight: 700; }
+.heading-menu button.heading-6 span { font-size: 12px; font-weight: 700; font-style: italic; }
+.heading-menu button svg { width: 14px; height: 14px; color: var(--accent); }
 .write-issue { justify-content: space-between; font-size: 13px; color: #ffe5ce; padding: 8px 18px; background: #482e24; }
 .draft-context { width: min(92%, 910px); flex: none; align-self: center; min-height: 42px; justify-content: space-between; color: #b1b5b6; font-size: 12px; }
 .draft-info { min-width:0; white-space:nowrap; display:flex; align-items:center; gap:5px; }
@@ -1017,7 +1286,7 @@ function backToEdit(apply = false) {
 <style scoped src="./paper-layouts.css"></style>
 
 <style scoped>
-.panels { flex: 1; display: flex; min-height: 0; }
+.panels { flex: 1; display: flex; min-height: 0; position: relative; }
 .editor-panel { min-width: 0; flex: 1; display: flex; flex-direction: column; container-type: inline-size; }
 .paired .editor-panel { flex: 0 0 calc(var(--split) - 4px); }
 .paired .live-preview { flex: 1; }
@@ -1052,6 +1321,18 @@ function backToEdit(apply = false) {
   font-size: 1.19em; text-transform: none; text-align: left; font-weight: 700; line-height: 1.35;
 }
 .paired .sheet[data-template] .draft-body :deep(.tiptap p) { text-align: left; margin: .7em 0; text-indent: 0; }
+/* The paired editor pane is narrower; keep user tokens in force there too. */
+.paired .sheet.custom-layout { font-size: var(--pm-body-size, clamp(15px, 3.45cqw, 17px)); line-height: var(--pm-body-lh, 1.58); }
+.paired .sheet.custom-layout .draft-title, .paired .sheet.custom-layout .draft-title textarea, .paired .sheet.custom-layout .draft-title::after {
+  font-size: var(--pm-title-size, clamp(21px, 5.5cqw, 28px)); font-weight: var(--pm-title-weight, 700);
+  font-style: var(--pm-title-style, normal); text-align: var(--pm-title-align, left);
+}
+.paired .sheet.custom-layout .byline { text-align: var(--pm-author-align, left); font-size: var(--pm-author-size, 1em); }
+.paired .sheet.custom-layout .paper-meta { font-size: var(--pm-abstract-size, .98em); line-height: var(--pm-abstract-lh, 1.5); }
+.paired .sheet.custom-layout .draft-body :deep(.tiptap p) { margin: var(--pm-para-gap, .7em) 0; text-align: var(--pm-body-align, left); text-indent: var(--pm-first-indent, 0); }
+.paired .sheet.custom-layout .draft-body :deep(.tiptap h2) { font-size: var(--pm-h2-size, 1.19em); font-weight: var(--pm-h2-weight, 700); font-style: var(--pm-h2-style, normal); text-align: var(--pm-h2-align, left); }
+.paired .sheet.custom-layout .draft-body :deep(.tiptap h3) { font-size: var(--pm-h3-size, 1.12em); font-weight: var(--pm-h3-weight, 700); font-style: var(--pm-h3-style, normal); text-align: var(--pm-h3-align, left); }
+.paired .sheet.custom-layout .bibliography { font-size: var(--pm-ref-size, 15px); line-height: var(--pm-ref-lh, 1.55); }
 .paired .sheet[data-template] .draft-body :deep(.source-link) { white-space: normal; display: inline; }
 .paired .credits { color: #737773; padding: 10px; }
 @container (width < 870px) {
@@ -1075,6 +1356,7 @@ function backToEdit(apply = false) {
 .draft-body :deep(.cross-link) {
   display: inline; font: inherit; cursor: pointer; color: #185451; background: #def2ec;
   white-space: nowrap; padding: 0 .18em; border-radius: 3px; line-height: 1.2; vertical-align: baseline;
+  user-select: text; -webkit-user-select: text;
 }
 .draft-body :deep(.cross-link:is(:hover,:focus-visible,.ProseMirror-selectednode)) { outline: 1px solid #368d81; }
 .draft-body :deep(.cross-link.missing) { background: #ffe1d1; color: #a52e0c; }

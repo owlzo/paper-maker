@@ -143,3 +143,42 @@ test('generic typesetting follows every CSL style including inline formatting an
     }
   }
 })
+
+test('editor heading levels map to distinct LaTeX sectioning commands and stay unnumbered in plain layouts', () => {
+  const draft = blankDraft()
+  draft.doc.content = [1, 2, 3, 4, 5, 6].map(level => ({
+    type: 'heading', attrs: { level }, content: [{ type: 'text', text: 'L' + level }],
+  }))
+  const tex = paperTex({ ...draft, template: 'ieee' }, [], [])
+  for (const command of ['\section{L1}', '\section{L2}', '\subsection{L3}', '\subsubsection{L4}',
+    '\paragraph{L5}', '\subparagraph{L6}']) assert.ok(tex.includes(command), command)
+  const plain = paperTex({ ...draft, template: 'plain' }, [], [])
+  for (const command of ['\section*{L1}', '\section*{L2}', '\subsection*{L3}', '\subsubsection*{L4}',
+    '\paragraph*{L5}', '\subparagraph*{L6}']) assert.ok(plain.includes(command), command)
+  // Missing or out-of-range levels fall back to the historical section level.
+  const legacy = paperTex({ ...draft, template: 'ieee', doc: { type: 'doc', content: [{ type: 'heading', content: [{ type: 'text', text: 'Old' }] }] } }, [], [])
+  assert.ok(legacy.includes('\section{Old}'))
+  const clamped = paperTex({ ...draft, template: 'ieee', doc: { type: 'doc', content: [
+    { type: 'heading', attrs: { level: 99 }, content: [{ type: 'text', text: 'Deep' }] },
+  ] } }, [], [])
+  assert.ok(clamped.includes('\subparagraph{Deep}'))
+})
+
+test('saved layout overrides emit a bounded LaTeX spacing preamble', () => {
+  const draft = blankDraft()
+  draft.template = 'ieee'
+  draft.layout = { 'body.lineHeight': 1.75, 'body.firstLineIndent': 21, 'body.paragraphSpacing': 3, 'body.fontSize': 14 }
+  const tex = paperTex(draft, [], [])
+  const start = tex.indexOf('\linespread{1.75}')
+  assert.ok(start > 0, 'linespread emitted')
+  assert.ok(tex.includes(String.raw`\setlength{\parindent}{21.00pt}`))
+  assert.ok(tex.includes(String.raw`\setlength{\parskip}{3.00pt}`))
+  // Must come before \begin{document} and never include non-whitelisted fields.
+  assert.ok(start < tex.indexOf(String.raw`\begin{document}`))
+  assert.ok(!tex.includes('fontsize'))
+  assert.ok(!tex.includes('14pt'))
+  // Invalid values are ignored instead of reaching TeX.
+  const bad = paperTex({ ...draft, layout: { 'body.lineHeight': '\\input{x}' } }, [], [])
+  assert.ok(!bad.includes(String.raw`\input`))
+  assert.ok(!bad.includes(String.raw`\linespread`))
+})

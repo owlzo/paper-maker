@@ -8,6 +8,7 @@ import type { CrossTarget } from './crossReferences'
 import { paperTex, layouts, type Draft } from './paper'
 import { renderPaper } from './renderPaper'
 import InstantPaper from './InstantPaper.vue'
+import type { PreviewSelection } from './selectionSync'
 
 const ProofView = defineAsyncComponent(() => import('./ProofView.vue'))
 const props = defineProps<{
@@ -19,6 +20,7 @@ const props = defineProps<{
   chinese: boolean
   progress: number
   paused: boolean
+  selection?: PreviewSelection[]
 }>()
 defineEmits<{ expand: [] }>()
 const native = isTauri()
@@ -86,7 +88,7 @@ watch([pdfMode, () => props.draft, () => props.references, () => props.paused, (
     </header>
     <div v-if="issue" class="note" role="status">{{ issue }}<button @click="retry++"><RotateCw/>重试</button></div>
     <div class="surface">
-      <InstantPaper v-if="!ready" :draft="draft" :references="references" :chinese="chinese" :targets="targets" :follow="follow"/>
+      <InstantPaper v-if="!ready" :draft="draft" :references="references" :chinese="chinese" :targets="targets" :follow="follow" :selection="selection"/>
       <ProofView v-if="bytes" :class="{ warming: !ready }" :bytes="bytes" :follow="follow" @ready="ready = true" @error="fallback"/>
     </div>
   </aside>

@@ -1,5 +1,6 @@
 import { isElement } from './paperElements.ts'
 import { isCrossReference } from './crossReferences.ts'
+import { savedLayout } from './layoutTokens.ts'
 import type { Draft } from './paper'
 
 export interface DraftInfo {
@@ -40,7 +41,11 @@ function normalize(draft: Draft): Draft {
   const { authors = '', affiliation = '', abstract = '', keywords = '' } = draft.front ?? {}
   const front = { authors, affiliation, abstract, keywords }
   if (Object.values(front).some(field => typeof field !== 'string')) throw Error('论文信息无法读取')
-  return { ...draft, title: draft.title ?? '', style: draft.style ?? 'ieee', template: draft.template ?? 'plain', front }
+  const layout = savedLayout(draft.layout)
+  const normalized: Draft = { ...draft, title: draft.title ?? '', style: draft.style ?? 'ieee', template: draft.template ?? 'plain', front }
+  if (Object.keys(layout).length) normalized.layout = layout
+  else delete normalized.layout
+  return normalized
 }
 
 function hasContent(draft: Draft) {

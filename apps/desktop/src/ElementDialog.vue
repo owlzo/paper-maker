@@ -2,11 +2,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { ImagePlus, Radical, Table2, X, Trash2 } from 'lucide-vue-next'
 import { isEquation } from './equation'
-import { isTable } from './table'
+import { isTable, tableLineModes, tableStyleOf, tableWeight, type TableStyle } from './table'
 import { inspectFigure, readFigure, saveFigure } from './figures'
 import { names, type InsertKind, type PaperElement } from './paperElements'
 import EquationInput from './EquationInput.vue'
 import TableInput from './TableInput.vue'
+import PaperTable from './PaperTable.vue'
 
 const props = defineProps<{ kind: InsertKind; item?: PaperElement; file?: File; existing: string[] }>()
 const emit = defineEmits<{ apply: [item: PaperElement]; cancel: []; remove: [] }>()
@@ -18,6 +19,13 @@ const inline = ref(props.item?.type === 'inlineEquation')
 const value = ref<string>(props.item?.attrs.value ?? '')
 const cells = ref<string[][]>(props.item?.attrs.cells?.map((row: string[]) => [...row])
   ?? Array.from({ length: 3 }, () => ['', '', '']))
+const style = ref<TableStyle>(tableStyleOf(props.item?.attrs.style))
+function setLineMode(mode: TableStyle['lines']) {
+  style.value = { ...style.value, lines: mode }
+}
+function setWeight(key: 'outer' | 'inner', value: number) {
+  style.value = { ...style.value, [key]: tableWeight(value, key === 'outer' ? 0.25 : 0, key === 'outer' ? 2.5 : 1.5) }
+}
 const input = ref<HTMLInputElement>()
 const image = shallowRef<File>()
 const preview = ref('')
@@ -85,7 +93,7 @@ async function apply() {
     type: inline.value ? 'inlineEquation' : 'equation', attrs: { value: value.value },
   })
   if (props.kind === 'dataTable') return emit('apply', {
-    type: 'dataTable', attrs: { cells: cells.value.map(row => [...row]), caption: text },
+    type: 'dataTable', attrs: { cells: cells.value.map(row => [...row]), caption: text, style: { ...style.value } },
   })
   busy.value = true
   try {
@@ -113,6 +121,31 @@ async function apply() {
       <EquationInput v-if="kind === 'equation'" v-model="value"/>
       <template v-else>
         <TableInput v-if="kind === 'dataTable'" v-model="cells"/>
+        <section v-if="kind === 'dataTable'" class="table-style" aria-label="表格样式">
+          <div class="style-head"><strong>表格样式</strong><span>线条磅数按导出 PDF 的 1 pt = 1/72 英寸计算</span></div>
+          <div class="style-preview" aria-hidden="true">
+            <PaperTable :cells="cells" :style="style" compact/>
+          </div>
+          <div class="line-modes" role="group" aria-label="线型">
+            <button v-for="mode in tableLineModes" :key="mode.value" type="button" :aria-pressed="style.lines === mode.value"
+              :title="mode.detail" @click="setLineMode(mode.value)">{{ mode.label }}</button>
+          </div>
+          <label class="weight">外线磅数（上下框线）
+            <input type="range" min="0.25" max="2.5" step="0.25" :value="style.outer" aria-label="外线磅数"
+              @input="setWeight('outer', ($event.target as HTMLInputElement).valueAsNumber)"/>
+            <output>{{ style.outer.toFixed(2) }} pt</output>
+          </label>
+          <label class="weight">内线磅数（表头线与行线）
+            <input type="range" min="0" max="1.5" step="0.25" :value="style.inner" aria-label="内线磅数"
+              @input="setWeight('inner', ($event.target as HTMLInputElement).valueAsNumber)"/>
+            <output>{{ style.inner === 0 ? '无' : style.inner.toFixed(2) + ' pt' }}</output>
+          </label>
+          <div class="style-options">
+            <button type="button" :aria-pressed="style.align === 'center'" @click="style = { ...style, align: 'center' }">内容居中</button>
+            <button type="button" :aria-pressed="style.align === 'left'" @click="style = { ...style, align: 'left' }">内容左对齐</button>
+            <label class="check"><input type="checkbox" :checked="style.headerBold" @change="style = { ...style, headerBold: ($event.target as HTMLInputElement).checked }"/>表头加粗</label>
+          </div>
+        </section>
         <template v-else>
           <input ref="input" type="file" accept="image/png,image/jpeg" aria-label="图片文件" hidden @change="choose(input?.files?.[0])"/>
           <button type="button" class="image-choose" :class="{ filled: preview }" aria-label="选择本地图片"
@@ -181,4 +214,19 @@ footer span { flex: 1; }
 .delete, p[role=alert] { color: #ffb39b; }
 footer .apply { background: var(--lime); padding: 9px 18px; font-weight: 600; color: #202612; }
 footer .apply:hover:enabled { background: #d4fa5e; }
+.table-style { margin-top: 18px; padding: 14px 16px 16px; border: 1px solid #3c4042; border-radius: 8px; background: #17191b; }
+.style-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.style-head strong { font-size: 13px; font-weight: 600; }
+.style-head span { font-size: 11px; color: #9da1a2; }
+.style-preview { background: #fffefa; color: #191918; padding: 12px 14px; border-radius: 5px; margin-bottom: 12px; font-size: 13px; }
+.line-modes { display: flex; gap: 6px; margin-bottom: 12px; }
+.line-modes button { flex: 1; font-size: 12px; padding: 6px 8px; border: 1px solid #3d4143; color: #c6c9ca; }
+.line-modes button[aria-pressed=true] { background: #c2ee3218; border-color: #c2ee3255; color: var(--lime); }
+.weight { margin-top: 10px; }
+.weight input[type=range] { flex: 1; }
+.style-options { display: flex; align-items: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.style-options button { font-size: 12px; padding: 6px 10px; border: 1px solid #3d4143; color: #c6c9ca; }
+.style-options button[aria-pressed=true] { background: #c2ee3218; border-color: #c2ee3255; color: var(--lime); }
+.style-options .check { margin: 0 0 0 auto; gap: 6px; font-size: 12px; color: #c6c9ca; }
+.style-options .check input { flex: none; }
 </style>
